@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Type 3 Prospective Benchmark — Order Fulfilment Cohort Forecast",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "completion_probability",
+    "expected_fill_rate_at_due",
+    "predicted_complete",
+    "bottleneck_factors",
+    "citations",
+    "reasoning"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "completion_probability": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "expected_fill_rate_at_due": {
+      "type": "number",
+      "minimum": 0.0,
+      "maximum": 1.0
+    },
+    "predicted_complete": {
+      "type": "boolean"
+    },
+    "bottleneck_factors": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reasoning": {
+      "type": "string"
+    }
+  }
+}

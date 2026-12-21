@@ -1,0 +1,93 @@
+{
+  "run_meta": {
+    "run_id": "codex-gpt-6.2-sol-t3-v1",
+    "harness": "codex-cli",
+    "model": "gpt-6.2-sol",
+    "workers": 4,
+    "timeout_s": 300,
+    "dry_run": false,
+    "tasks_selected": 30,
+    "timestamp_utc": "2026-12-18T10:01:46.762190+00:00",
+    "run_dir": "/data/enterprise/.worktrees/enterprise-bench-v1/benchmarks/type3-prospective-bench/traces/codex-gpt-6.2-sol-t3-v1",
+    "answer_key_path": "benchmarks/type3_prospective/tasks/answer_key.jsonl"
+  },
+  "overall": {
+    "overall_pass_rate": 0.8,
+    "tasks_passed": 20,
+    "tasks_total": 25,
+    "mean_score": 0.869,
+    "guardrail_violations": 0
+  },
+  "citation_provenance": {
+    "mean_provenance_rate": 0.9943,
+    "verified_citations": 272,
+    "total_citations": 273,
+    "fabricated": 1
+  },
+  "effort_telemetry": {
+    "total_tokens": 6088909,
+    "mean_tokens": 243556.4,
+    "total_input_tokens": 6054821,
+    "mean_input_tokens": 242192.8,
+    "total_cached_input_tokens": 5238852,
+    "mean_cached_input_tokens": 209554.1,
+    "total_output_tokens": 34088,
+    "mean_output_tokens": 1363.5,
+    "total_reasoning_output_tokens": 1870,
+    "mean_reasoning_output_tokens": 74.8,
+    "total_shell_calls": 156,
+    "mean_shell_calls": 6.24,
+    "total_elapsed_s": 943.96,
+    "mean_elapsed_s": 37.76
+  },
+  "by_family": {
+    "t3_flip_triage": {
+      "tasks": 7,
+      "passed": 4,
+      "pass_rate": 0.5714,
+      "mean_score": 0.7143,
+      "mean_provenance_rate": 0.9796,
+      "fabricated_citations": 1,
+      "action_acc": 0.7143,
+      "guardrail_violations": 0,
+      "flip_pairs_total": 2,
+      "flip_pairs_exact": 0,
+      "flip_pair_rate": 0.0
+    },
+    "t3_uncertainty_policy": {
+      "tasks": 7,
+      "passed": 6,
+      "pass_rate": 0.8571,
+      "mean_score": 0.9286,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "supply_acc": 0.8571,
+      "target_acc": 1.0,
+      "diagnostic_uncertainty_rate": 0.4286
+    },
+    "t3_fulfilment_cohort": {
+      "tasks": 6,
+      "passed": 6,
+      "pass_rate": 1.0,
+      "mean_score": 0.9125,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "mean_brier": 0.075,
+      "mean_fill_mae": 0.1,
+      "brier_ok_rate": 1.0,
+      "direction_accuracy": 1.0
+    },
+    "t3_next_review_loop": {
+      "tasks": 5,
+      "passed": 4,
+      "pass_rate": 0.8,
+      "mean_score": 0.95,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "checkpoints_passed": 19,
+      "checkpoints_total": 20,
+      "checkpoint_accuracy": 0.95,
+      "micro_checkpoint_accuracy": 0.95
+    }
+  }
+}

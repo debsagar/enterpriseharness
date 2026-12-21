@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Type 3 Prospective Benchmark — Prospective Policy Uncertainty & Supply State",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "effective_supply",
+    "reorder_target",
+    "is_ambiguous",
+    "permitted_targets",
+    "citations",
+    "reasoning"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "effective_supply": {
+      "type": "number"
+    },
+    "reorder_target": {
+      "type": "number"
+    },
+    "is_ambiguous": {
+      "type": "boolean"
+    },
+    "permitted_targets": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      }
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reasoning": {
+      "type": "string"
+    }
+  }
+}

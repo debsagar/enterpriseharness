@@ -1,0 +1,9 @@
+benchmarks/*/sandboxes/
+benchmarks/*/traces/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.pyc
+.DS_Store
+*.egg-info/
