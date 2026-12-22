@@ -1,25 +1,45 @@
 # EnterpriseHarness Architecture
 
-![EnterpriseHarness World Model & Temporal KG Architecture](architecture.svg)
+Enterprise software records the **State Clock** (current database snapshots). Operational decisions depend on the **Event Clock** (what happened, in what order, and why across separate systems). EnterpriseHarness reconstructs both clocks strictly from observable records up to a decision cutoff (`record_date <= cutoff_date`), without hardcoding company-specific formulas.
 
-## 1. How the Temporal KG Is Built
+---
 
-Enterprise state is split across 9 independent applications (`ERP`, `MES`, `QMS`, `PLM`, `Mail`, `Matrix`, `Gitea`, `Calendar`, `Directory`) exported as role-scoped, cutoff-enforced (`business_date <= cutoff_date`) JSONLs (`sandbox.py`).
+## 1. Core Module: Domain-Agnostic `MinimalWorldModel` (`src/enterpriseharness/world_model.py`)
 
-- **`v0.2` (Implemented — Turnkey OCEL 2.0 IR in `ocel_kg.py`):** Auto-discovers every JSONL file in any role-scoped sandbox, quarantines undated rows (fail-closed), marks 0-byte role-hidden tables as `unknown` (never `0`), and builds an **Object-Centric Event Log (OCEL 2.0)** Temporal KG:
-  - **Objects:** `PO`, `SO`, `Item`, `Batch/Lot`, `Invoice`, `Ticket`, `Thread`
-  - **Events:** timestamped `stock_move`, `approval_decision`, `inspection`, `email_reply`, `status_transition`
-  - **Edges (`E2O` / `O2O`):** links every event to the objects it touched, preserving full history instead of overwritten snapshots.
+Replaces earlier Norvale-specific `replay.py` heuristics and per-benchmark adapters with one unified, zero-hardcoding pipeline that ingests **either** multi-app JSONL workspaces (e.g., Norvale 9-app exports) **or** arbitrary SQLite databases (e.g., CRMArena-Pro Salesforce, BPI Challenge 2019, Norvale `dev30`):
 
-## 2. What the World Model Is
+1. **Cutoff-Enforced Context Factory (`from_jsonl_dir`, `from_sqlite`):**
+   - Auto-discovers all tables/JSONLs, drops records with `date > cutoff_date`, quarantines undated JSONL rows (fail-closed), and records 0-byte role-hidden tables as `UNKNOWN` (never `0`).
+   - Generically normalizes nested list-of-dicts arrays (e.g., order line items) into virtual child tables (`self.child_tables`) without misclassifying custom SaaS tables (e.g., Salesforce `*__c`).
+2. **Auto-Discovered Value-Overlap Join Graph (`_discover_joins`):**
+   - Inverts identifier-like string columns across all tables to find exact value-set intersections (`O(N)` inverted index, zero hardcoded join bridges).
+   - Verified offline: discovers **319 cross-system joins** across `erp_*`, `mes_*`, `qms_*`, `plm_*`, and `lake_observation_log` on `norvale_dev30.db` (addressing the 0/12 cross-system C2 failure in prior static ontology tests), and **186 foreign-key joins** across 27 Salesforce tables on CRMArena-Pro.
+3. **Generic Signed-Ledger & Object Timeline Reconstruction (`generic_ledger_balances`, `linked_order_or_line_rows`, `object_timeline`):**
+   - Detects tables with signed numeric columns (both positive and negative movements) and aggregates them by low-cardinality categorical buckets (automatically producing `Raw Materials - NCC = 264.0`, `Quarantine - NCC = 0.0` on `T3-0001` with zero warehouse hardcoding).
+   - Surfaces open/active child line items and chronological cross-app event timelines for every focal entity mentioned in the query.
+4. **Empirical State-Transition Induction (`induce_transitions`):**
+   - Computes empirical `P(state_{t+1} | state_t)` transition probabilities from historical `<= cutoff_date` object event sequences (e.g., process activity transitions in BPI 2019).
+5. **Versioned Expert Rule Cards & Universal Citation Verifier (`ExpertRuleCard`, `verify_citations`):**
+   - Company-specific decision policies live as dated, versioned data cards (`v1 -> v2`, respected by `valid_from <= cutoff_date`) rather than hardcoded Python extractors.
+   - Verifies that every cited record ID exists in the ingested workspace/database (supporting canonical IDs and 15/18-char SaaS IDs).
 
-The **Enterprise World Model at cutoff $t$** is three layers working together:
-1. **State & Forward Dynamics:** Released vs. quarantine stock, active vs. deferred/rejected Draft POs, 14-day burn rates, BOM/receipt dynamics, and FIFO order-queue pressure.
-2. **Induced Decision Norms:** Observed operational cadence (e.g., 2-day review loop, 3-review deferral cap), flag-to-action transition rates (`P(action_{t+1} | state_t)`), and evidence-linked citations.
-3. **Versioned Memory (`KnowledgeStore`):** Persistent `LearnedRule`s + expert `1-Correction` cards scoped by validity date and role, compounding across tasks (`v1 -> v2 -> ...`).
+---
 
-## 3. How It Is Queried, Verified & Evolved
+## 2. How `EnterpriseHarness` Wires It (`src/enterpriseharness/harness.py`)
 
-1. **Hybrid Query Layer (`v0.1`):** Focuses on task entities and gives the **exact same locked LLM** (e.g., `gpt-6.3-astra`) both a targeted `<= 4 KB` evidence-cited brief and direct bash/Python access over the KG + raw files.
-2. **AutoHarness Code Verifier (`v0.2` Implemented — `verifier.py`, DeepMind pattern):** Runs executable Python invariant checks (workspace citation provenance, focal-PO supply exclusion, `0 <= P(complete) <= E[fill] <= 1`, `approve` vs `will_defer` mutual exclusion) and triggers bounded retry (`max_retries=2`) with concrete counterexamples on violation.
-3. **Harness² Meta-Loop (`v0.3` Roadmap — Google Cloud AI Research pattern):** Runs `Propose -> Probe -> Compose` using historical replay (`<= t` fit, `t+1..t+k` score, zero answer-key access) to keep only harness edits that empirically beat the baseline and persist reusable experience into `KnowledgeStore`.
+- **Default general path (`enable_domain_analyzers=False` / `--arm harness_generic`):** Builds `MinimalWorldModel`, injects active `KnowledgeStore` corrections as `ExpertRuleCard`s, renders a budgeted `< 4 KB` focal brief, and checks citation provenance.
+- **Legacy Norvale reference (`replay.py`, `verifier.py`):** Retained only as an explicit legacy/ceiling reference for existing offline unit tests; not used for cross-benchmark claims.
+- **OCEL 2.0 IR (`ocel_kg.py`):** Retained as the lightweight object-centric graph summary and table-visibility tracker.
+
+---
+
+## 3. State Clock, Event Clock & Counterfactuals (Demonstrated vs. Roadmap)
+
+| Capability | Status | Where |
+|---|---|---|
+| **State Clock + Cross-System Joins** | **Demonstrated** | `MinimalWorldModel._discover_joins` (Norvale `dev30`, CRMArena-Pro `28/44 = 63.64%`) |
+| **Prospective Event Clock (single timeline `t -> t+1`)** | **Demonstrated** | Norvale Type-3 (`14/25` 0-card, `19–22/25` +4 cards; Codex Luna `18/25`), BPI 2019 (`10/20`, 2.5× cheaper) |
+| **Versioned Expert Rule Cards (`v1 -> v2` as data)** | **Demonstrated (manual cards)** | `ExpertRuleCard` / `KnowledgeStore` (`Bare+Cards 17/25` vs `MinimalWM+Cards 19–22/25`) |
+| **Automatic Rule Induction from Employee History** | **Proposed (`v0.3`)** | Mine & validate candidate rule cards on historical cutoffs (`<= t` fit, `t+1..t+k` replay score) with zero answer-key access |
+| **Counterfactual Interventions (`Engine.fork()`)** | **Proposed (`v0.3`)** | Evaluate *"what if we change a policy or intervene at `t`?"* using [EnterpriseEngine](https://github.com/debsagar/enterpriseengine) branching (not possible on static logs like BPI 2019 or CRMArena) |
+| **External Prospective Benchmark Expansion** | **Proposed (`v0.3`)** | Add **World of Workflows** (`arXiv:2601.22130`) and **Era by Eon** (`arXiv:2609.30055`, pending data access), plus held-out Norvale dates and a second EnterpriseEngine company (Managed Services) |

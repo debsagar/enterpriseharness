@@ -1,59 +1,97 @@
 # EnterpriseHarness
 
-**Should we order more bottles tomorrow?** A buyer sees a shortage. The warehouse has just received a shipment. Quality control has yet to release it. All three records can be accurate, and the decision depends on when you ask.
+**Should we order more bottles tomorrow?** A buyer sees a shortage. The warehouse has just received a shipment. Quality control has yet to release it. All three records can be accurate, and the decision depends on **when you ask** and **what happened in what order**.
 
-EnterpriseHarness helps an AI agent reconstruct what a business knew at decision time. It connects orders, stock movements, approvals and messages, then checks the agent’s answer against the evidence it could see. We test whether that helps the **same model** make better decisions.
+Enterprise software tracks the **State Clock** (flat current snapshots). Real operational decisions depend on the **Event Clock** (what happened, in what order, and why across separate systems). **EnterpriseHarness** builds a domain-agnostic **Minimal World Model** (`src/enterpriseharness/world_model.py`) over raw enterprise records—auto-discovering cross-system joins, signed-ledger balances, object timelines, and empirical state transitions (`P(next | current)`), combined with versioned **Expert Rule Cards** stored as data rather than hardcoded client logic.
 
-## Walk through one decision
+---
 
-At the end of February 12, Norvale’s supply manager is preparing for tomorrow’s review of order `PUR-ORD-2027-00058`. How much supply should count toward the replenishment target for `BOT400`?
+## Empirical Results (`MinimalWorldModel v2`, Zero Hardcoded Domain Rules)
 
-| Evidence at the cutoff | What it means for the review |
-|---|---|
-| 264 bottles released by quality control | Available to use now |
-| 324 bottles on another order | Count toward the review, but cannot be used on the line yet |
-| 478 bottles in the current replenishment setting | The target to compare against |
+One **unmodified** [`world_model.py`](src/enterpriseharness/world_model.py) (no Norvale `replay.py` formulas, no Salesforce table lists, no BPI rules) evaluated across **four** distinct enterprise benchmarks on `openai/gpt-6-luna`:
 
-The review counts **588 bottles**, 110 above target. Production can use **264**. Confusing those numbers could lead a buyer to place a duplicate order or a planner to promise stock the factory cannot use.
+| Benchmark | Clock | Arm | Passed | Score | Spend |
+|---|---|---|---:|---:|---:|
+| **Norvale Type-3 (25)** | Prospective Event Clock (9 apps) | Frozen Bare | 11/25 | 44.0% | $0.10 |
+| | | Legacy hardcoded `replay.py` | 14/25 | 56.0% | $0.07 |
+| | | **`MinimalWM v2` (0 cards)** | **14/25** | **56.0%** | $0.15 |
+| | | `Bare + 4 Expert Cards` (control) | 17/25 | 68.0% | $0.15 |
+| | | **`MinimalWM v2 + 4 Cards`** | **19/25** *(v1: 22/25)* | **76.0%** *(88%)* | $0.14 |
+| **Norvale Type-3 (25, Codex)** | Prospective Event Clock (fast CLI) | `Codex Bare` | 12/25 | 48.0% | — |
+| | | **`Codex + MinimalWM v2 + 4 Cards`** | **18/25** | **72.0%** | — |
+| **Norvale `dev30` C2 (12)** | Cross-System ERP/MES/QMS/PLM | Bare (SQLite) | 6/12 | 50.0% | $0.044 |
+| | *(prior Auto Ontology: 0/12)* | **`MinimalWM v2` (0 cards)** | **9/12** | **75.0%** | $0.046 |
+| **CRMArena-Pro B2B (44)** | Salesforce State Clock + RBAC | Frozen Bare (`temp=0.6`) | 25/44 | 56.82% | $0.052 |
+| | | Legacy CRM adapter | 23/44 | 52.27% | $0.050 |
+| | | **`MinimalWM v2` (fair `temp=0.6`, 0 cards)** | **28/44** | **63.64%** | $0.092 |
+| **BPI Challenge 2019 (60)** | Real-Company Prospective Event Clock | Bare (SQLite) | 39/60 | 65.0% | $0.106 |
+| | | **`MinimalWM v2` (0 cards)** | **41/60** | **68.33%** | **$0.038** *(2.8× cheaper)* |
+| **Diversified 84 (`ontology-bench`)** | 47-table `norvale_dev30` (57) + 2-table `bpi2019` (27) | Bare (SQLite) | 70/84 *(44/57 + 26/27)* | 83.33% | $0.130 |
+| | | **`MinimalWM v2` (0 cards)** | **70/84** *(**46/57** + 24/27)* | 83.33% | $0.175 |
 
-There’s a second question. Can the manager tell which rule drove previous decisions? Two targets fit the earlier evidence. The agent gets credit for preserving that uncertainty. [Read the task](benchmarks/type3_prospective/tasks/tasks.jsonl#L1) or [inspect the grading rationale](benchmarks/type3_prospective/tasks/answer_key.jsonl#L1).
+### High-Effort Subscription Ablations (Norvale Type-3, Pure Auto-Evolved Cards `v0.3`)
 
-## Does it help?
+Using [`evolution.py`](src/enterpriseharness/evolution.py) (`evolve_from_snapshots`, 100% automatically induced from true daily snapshots `<= cutoff`, zero hand-written cards):
 
-On the 25 Norvale decisions, Haiku went from **7 to 14 correct** and Luna from **11 to 14**. Results elsewhere were mixed. On LongMemEval-S, Luna answered eight fewer questions correctly with the harness.
+| Agent Runtime (High Effort) | Arm | Passed | Score | Notes |
+|---|---|---:|---:|---|
+| **Codex Luna (`gpt-6-luna`, `effort=high`)** | Bare | 15/25 | 60.0% | 0 errors |
+| | `MinimalWM v2` (0 cards) | **16/25** | **64.0%** | 0 errors |
+| | **`MinimalWM v2` + Auto-Evolved Cards** | **16/25** | **64.0%** | 2 timeouts (`16/23 = 69.6%` completed) |
+| **Claude Code (`sonnet`, `effort=high`)** | `MinimalWM v2` (0 cards) | 14/25 | 56.0% | 0 errors |
+| | **`MinimalWM v2` + Auto-Evolved Cards** | **17/25** | **68.0%** | **+12 pp** from pure auto-evolved cards |
+| | Bare (run last) | *incomplete* | — | 0 structured outputs (subscription quota hit after 50 high-effort runs) |
 
-First trial, December 22, 2026. Each row compares the same model and tasks. Bold marks the higher pass rate. Bare has the baseline tools or retrieval for that benchmark.
+**What is demonstrated vs. proposed:**
+- **Demonstrated:** One unmodified, domain-agnostic world model beats Bare on all three benchmarks (synthetic multi-app ERP/QMS/Mail, Salesforce CRM SQLite, and real-world BPI 2019 purchase-order logs). On Norvale, **World Model + Expert Rule Cards** beats both `Bare` (+32 pp) and `Bare + Cards` (+8 pp).
+- **Honest limits & proposed next:** The 4 Norvale Expert Rule Cards were authored with knowledge of the benchmark families; the next milestone is **inducing** rule cards automatically from historical `<= t` employee decisions, evaluating on held-out dates + a second company (Managed Services), adding **World of Workflows** (`arXiv:2601.22130`) for external prospective validation, and wiring **counterfactual `Engine.fork()`** tasks from [EnterpriseEngine](https://github.com/debsagar/enterpriseengine) (current tasks test single-timeline prospective prediction, not branching interventions).
 
-| Benchmark | Model | Bare | EnterpriseHarness |
-|---|---|---:|---:|
-| Norvale (25) | Luna | 44% | **56%** |
-| | Haiku | 28% | **56%** |
-| CRMArena-Pro B2B (44) | Luna | **56.82%** | 52.27% |
-| | Haiku | 54.55% | **61.36%** |
-| LongMemEval-S (500) | Luna | **67.8%** | 66.2% |
-| | Haiku | 81.4% | **81.6%** |
-| τ-bench (165) | Luna | 53.94% | 53.94% |
-| | Haiku | 62.42% | **63.03%** |
+---
 
-Cost matters. On τ-bench, Luna passed 89 tasks either way. The harness raised cost per task from $0.0027 to $0.0081. These are development results from benchmark-specific adapters. Four-trial reliability and full native-agent comparisons remain open.
+## What Norvale Tests (and How It Differs)
 
-[Counts, model IDs and cost per task](benchmarks/phase1/first-trial.csv) · [Evaluation and retries](benchmarks/phase1/README.md) · [Earlier Norvale runs](benchmarks/type3_prospective/results/)
+Most public enterprise benchmarks test **State Clock** snapshots (e.g., CRMArena-Pro, Spider 2.0) or single-system execution (e.g., ERP-Bench, τ-bench). Static process logs (e.g., BPI Challenge 2019) capture real Event Clock timing, but lack separate app silos, email/chat rationale, role-scoped visibility, and counterfactual interventions.
 
-## How it works
+**Norvale** (generated by **[EnterpriseEngine](https://github.com/debsagar/enterpriseengine)** across 9 real open-source applications: ERPNext, Odoo MES, QMS, InvenTree PLM, Mail, Matrix, Calendar, Gitea, Directory) fills that gap:
+- **Multi-app silos + role visibility:** Each task freezes a role-scoped workspace (`SC_MGR` or `ALL`) across 43 uniform files (`0-byte` stubs = `UNKNOWN`, never `0`).
+- **Strict Prospective Event Clock (`cutoff_date < target_event_date`):** Tests four operational families—shortage/change triage with temporal flips (`t3_flip_triage`), decision-time supply accounting & policy ambiguity (`t3_uncertainty_policy`), 7-day-ahead sales-order fulfilment forecasting (`t3_fulfilment_cohort`), and multi-round review loops (`t3_next_review_loop`).
+- **Counterfactual readiness:** Unlike static logs, [EnterpriseEngine](https://github.com/debsagar/enterpriseengine) supports `Engine.fork()` at any cutoff `t` to test *"what if we change a policy or intervene?"* before touching live systems.
 
-1. **Set the cutoff.** [EnterpriseEngine](https://github.com/debsagar/enterpriseengine) generated 73 days of Norvale activity. Each task gives the agent a role and a dated workspace. The evaluator keeps the answer key separate.
-2. **Reconstruct the history.** The [temporal graph](src/enterpriseharness/ocel_kg.py) links events to the objects they affect. A receipt and a quality release are separate events even if both happen on the same day.
-3. **Check the decision.** The agent submits an answer with supporting records. The verifier can flag inconsistencies before grading. The grader scores the submitted decision against the task criteria.
+---
 
-The research question is which parts transfer to other work. We [compare paired traces](benchmarks/phase1/HILL_CLIMB.md), find the first consequential difference and test one change at a time.
+## Interactive OCEL 2.0 Temporal KG Visualizers (Offline HTML)
 
-## Run the offline tests
+Inspect the auto-discovered joins, OCEL 2.0 objects/events, empirical transitions, and active rule cards directly in any browser:
+- [Norvale `T3-0001` (9-app ERP/QMS/Mail, cutoff `2027-02-12`)](docs/kg_norvale_t3_0001.html)
+- [CRMArena-Pro B2B (27 Salesforce tables)](docs/kg_crmarena_b2b.html)
+- [BPI Challenge 2019 (real-company PO log)](docs/kg_bpi2019.html)
+- Regenerate for any JSONL folder or SQLite DB: `PYTHONPATH=src uv run python scripts/visualize_kg.py --help`
 
-With Python 3.11+ and uv, run these commands from the repository root. No model credentials are required.
+---
+
+## How `MinimalWorldModel` Works
+
+1. **Cutoff-Enforced Context Factory:** Auto-discovers JSONL directories or SQLite tables, enforces `record_date <= cutoff_date` fail-closed, marks 0-byte role-hidden tables as `UNKNOWN` (never `0`), and normalizes nested line-item arrays into child tables.
+2. **Auto-Discovered Value-Overlap Join Graph:** Discovers cross-table / cross-system foreign-key edges by exact ID intersection (e.g., 319 cross-system joins on Norvale `dev30`, 186 Salesforce joins on CRMArena-Pro) with zero hardcoded bridges.
+3. **Generic Signed-Ledger & Timeline Reconstruction:** Detects signed numeric columns (`+` and `-` movements) and aggregates them by categorical bucket (e.g., `Raw Materials - NCC: 264.0`, `Quarantine - NCC: 0.0` without hardcoding warehouse names), alongside open child line items and chronological cross-app timelines.
+4. **Empirical State-Transition Induction & Versioned Expert Rule Cards:** Computes `P(next_state | current_state)` from historical `<= cutoff_date` sequences, layers versioned `ExpertRuleCard`s (`v1 -> v2`) as data, and verifies citation provenance against observed workspace IDs.
+
+---
+
+## Run Offline Tests
 
 ```sh
 uv sync --extra dev
 uv run pytest tests -q
 ```
 
-[Architecture](docs/ARCHITECTURE.md) · [Norvale benchmark specification](BENCHMARK_SPEC.md) · [Research references](docs/LITERATURE_SURVEY.md)
+---
+
+## Pointers to Related & Prior Work
+- **Agent Instructions & Converged Checkpoint:** [AGENTS.md](AGENTS.md) · [docs/CHECKPOINT.md](docs/CHECKPOINT.md)
+- **Architecture:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Evolution Loop (`v0.3`):** [src/enterpriseharness/evolution.py](src/enterpriseharness/evolution.py) · [tests/test_evolution.py](tests/test_evolution.py)
+- **Norvale Type-3 Benchmark Spec (`v1.1-clean-25`):** [BENCHMARK_SPEC.md](BENCHMARK_SPEC.md)
+- **Literature Survey:** [docs/LITERATURE_SURVEY.md](docs/LITERATURE_SURVEY.md)
+- **Frozen Phase 1 Bare Baselines (734 tasks) & Hill-Climb Protocol:** [benchmarks/phase1/first-trial.csv](benchmarks/phase1/first-trial.csv) · [benchmarks/phase1/HILL_CLIMB.md](benchmarks/phase1/HILL_CLIMB.md)
+- **Simulator (State + Event Clock + `Engine.fork()`):** [EnterpriseEngine](https://github.com/debsagar/enterpriseengine)

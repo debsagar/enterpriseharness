@@ -26,6 +26,7 @@ from enterpriseharness.runners.codex_cli import (
     run_codex_exec,
 )
 from enterpriseharness.verifier import verify_prediction
+from enterpriseharness.world_model import MinimalWorldModel
 
 _DOC_ID_RE = re.compile(r"\b([A-Z]{2,5}-(?:ORD|WO|SQTN|PINV|SINV|PREC|DN)-\d{4}-\d+)\b")
 _UPPER_TOKEN_RE = re.compile(r"\b([A-Z][A-Z0-9_-]{2,24})\b")
@@ -102,6 +103,10 @@ class EnterpriseHarness:
             world_model.update(erp_model)
             world_model["ocel_kg_summary"] = ocel_kg.export_summary()
             world_model["_ocel_kg"] = ocel_kg
+        else:
+            minimal_wm = MinimalWorldModel.from_jsonl_dir(sandbox_dir, cutoff_date=cutoff_date)
+            world_model["minimal_world_model_summary"] = minimal_wm.summary_dict()
+            world_model["_minimal_wm"] = minimal_wm
 
         # Construct a fresh per-task store (thread-safe: never mutates shared self.knowledge_store)
         store = KnowledgeStore(
@@ -246,9 +251,20 @@ class EnterpriseHarness:
                 lines.append(f"- ({c.correction_id} v{c.version} | {c.scope}) {c.rule_text}{ev}")
             sections.append("\n".join(lines))
 
-        # 1b. General Schema-Agnostic OCEL 2.0 Temporal KG Brief:
-        # Only prepend when domain analyzers are disabled OR no ERP tables exist, so it never crowds out
-        # focal supply/timeline/decision-norm sections under tight character budgets.
+        # 1b. Domain-Agnostic MinimalWorldModel Brief (default when enable_domain_analyzers=False):
+        minimal_wm = world_model.get("_minimal_wm")
+        if isinstance(minimal_wm, MinimalWorldModel) and not self.enable_domain_analyzers:
+            for c in corrections:
+                minimal_wm.add_expert_rule(
+                    c.correction_id,
+                    c.scope,
+                    c.rule_text,
+                    valid_from=c.valid_from,
+                    evidence_ids=c.source_evidence,
+                )
+            return minimal_wm.build_brief(question, max_chars=budget)
+
+        # Fallback: General Schema-Agnostic OCEL 2.0 Temporal KG Brief
         ocel_kg = world_model.get("_ocel_kg")
         has_domain_model = bool(world_model.get("decision_norms") or world_model.get("supply_snapshot"))
         if isinstance(ocel_kg, TemporalOCELGraph) and (

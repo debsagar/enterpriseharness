@@ -23,13 +23,17 @@ from enterpriseharness.sandbox import (
     leak_audit,
     verify_citations,
 )
+from enterpriseharness.world_model import ExpertRuleCard, JoinEdge, MinimalWorldModel
 
 __all__ = [
     "AnswerKey",
     "CANONICAL_FAMILIES",
     "CorrectionCard",
     "DEFAULT_RUN_DIR",
+    "ExpertRuleCard",
     "GradeResult",
+    "JoinEdge",
+    "MinimalWorldModel",
     "ObservableLakeView",
     "ObservableRecord",
     "RunResult",
