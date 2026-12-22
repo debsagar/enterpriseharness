@@ -1,30 +1,26 @@
 # EnterpriseHarness Architecture
 
-![EnterpriseHarness Architecture](architecture.svg)
+![EnterpriseHarness World Model & Temporal KG Architecture](architecture.svg)
 
-## Design Principle
+## 1. How the Temporal KG Is Built
 
-`EnterpriseHarness` separates **what the enterprise knows at cutoff $t$** from **the underlying LLM**. Every benchmark comparison locks the exact same model (e.g., `gpt-6.3-astra`), the exact same strict JSON output schema, and the exact same role-scoped workspace sandbox, changing only the harness layer.
+Enterprise state is split across 9 independent applications (`ERP`, `MES`, `QMS`, `PLM`, `Mail`, `Matrix`, `Gitea`, `Calendar`, `Directory`) exported as role-scoped, cutoff-enforced (`business_date <= cutoff_date`) JSONLs (`sandbox.py`).
 
----
+- **`v0.1` (Implemented):** Direct replay over raw JSONLs (`replay.py`). Works on Norvale's ERPNext/QMS/Mail schema, but is not yet schema-agnostic.
+- **`v0.2` (Planned — Turnkey OCEL 2.0 IR):** An onboarding schema profiler maps any company's raw tables into an **Object-Centric Event Log (OCEL 2.0)** Temporal KG:
+  - **Objects:** `PO`, `SO`, `Item`, `Batch/Lot`, `Invoice`, `Ticket`, `Thread`
+  - **Events:** timestamped `stock_move`, `approval_decision`, `inspection`, `email_reply`, `status_transition`
+  - **Edges (`E2O` / `O2O`):** links every event to the objects it touched, preserving full history instead of overwritten snapshots.
 
-## Layer-by-Layer Breakdown
+## 2. What the World Model Is
 
-| Layer | Module(s) | Status | Responsibility |
-|---|---|---|---|
-| **1. Cutoff-Enforced Sandbox** | [`src/enterpriseharness/sandbox.py`](../src/enterpriseharness/sandbox.py) | Implemented (`v0.1`) | Exports role-scoped, uniform 43-file JSONL workspaces strictly filtered to `business_date <= cutoff_date`, with 0-byte stubs for invisible tables, `leak_audit()`, and `verify_citations()`. |
-| **2. Event-Clock World Model** | [`src/enterpriseharness/replay.py`](../src/enterpriseharness/replay.py), [`knowledge_store.py`](../src/enterpriseharness/knowledge_store.py), [`harness.py`](../src/enterpriseharness/harness.py) | Implemented (`v0.1`) | Induces observable decision norms (cadence, deferral cap, flag precedents), released vs. quarantine inventory, competing PO exclusion, 14-day burn projections, and FIFO sales-order queue pressure into a versioned `KnowledgeStore` + `<= 4 KB` evidence-cited brief. |
-| **2b. AutoHarness + Harness² Loop** | *Planned* (`verifier.py`, `propose_probe_compose.py`) | Planned (`v0.2`) | Upgrades the static 1-shot brief into a true runtime harness: (1) **AutoHarness** (DeepMind) synthesizes executable Python action/invariant verifiers that reject invalid citations, cutoff violations, or broken supply math and trigger bounded retries; (2) **Harness²** (Google Cloud AI Research) runs contrastive **Propose → Probe → Compose** edits over traces without touching answer keys to evolve rules, tools, and prompts across tasks. |
-| **3. Controlled Execution** | [`runners/base.py`](../src/enterpriseharness/runners/base.py), [`runners/codex_cli.py`](../src/enterpriseharness/runners/codex_cli.py), [`runners/harness_codex.py`](../src/enterpriseharness/runners/harness_codex.py) | Implemented (`v0.1`) | Runs stock baseline (`CodexRunner`) and harness-wrapped (`HarnessCodexRunner`) adapters head-to-head on identical tasks and saves full immutable transcripts (`prediction.json`, `tool_transcript.json`, `event_clock_brief.txt`, `world_model.json`). |
-| **4. Deterministic Type-3 Grader** | [`src/enterpriseharness/grader.py`](../src/enterpriseharness/grader.py) | Implemented (`v0.1`) | Grades all 4 prospective families (`t3_flip_triage`, `t3_uncertainty_policy`, `t3_fulfilment_cohort`, `t3_next_review_loop`) and reports plain research metrics: pass rate, mean score, cohort Brier, cohort fill MAE, checkpoint accuracy, citation provenance, and effort. |
+The **Enterprise World Model at cutoff $t$** is three layers working together:
+1. **State & Forward Dynamics:** Released vs. quarantine stock, active vs. deferred/rejected Draft POs, 14-day burn rates, BOM/receipt dynamics, and FIFO order-queue pressure.
+2. **Induced Decision Norms:** Observed operational cadence (e.g., 2-day review loop, 3-review deferral cap), flag-to-action transition rates (`P(action_{t+1} | state_t)`), and evidence-linked citations.
+3. **Versioned Memory (`KnowledgeStore`):** Persistent `LearnedRule`s + expert `1-Correction` cards scoped by validity date and role, compounding across tasks (`v1 -> v2 -> ...`).
 
----
+## 3. How It Is Queried, Verified & Evolved
 
-## Honest Boundary: `v0.1` vs. `v0.2`
-
-`v0.1` is an **Event-Clock Context & World-Model Brief** wrapper (1-shot pre-computation + targeted prompt injection) around stock Codex CLI. It already proves that surfacing observable Event-Clock state improves `gpt-6.3-astra` from `80.0%` (`0.8832` mean score) to `84.0%` (`0.9445` mean score) on the 25-task dev set (`100%` on `t3_flip_triage` and `t3_uncertainty_policy`).
-
-Moving to `v0.2` closes the gap from a static pre-processor to a **real closed-loop enterprise harness**:
-- **Schema discovery instead of hardcoded ERPNext file paths/regexes** so the harness generalizes cleanly to unseen companies and Run #2+.
-- **Executable post-generation verification & retry (AutoHarness)** so illegal actions, stale-draft double-counting, or uncalibrated probability contradictions are caught before final output.
-- **Task-level & harness-level recursion (Harness²)** so the `KnowledgeStore` actually persists and compounds learned operational structure across tasks instead of resetting per task.
+1. **Hybrid Query Layer (`v0.1`):** Focuses on task entities and gives the **exact same locked LLM** (e.g., `gpt-6.3-astra`) both a targeted `<= 4 KB` evidence-cited brief and direct bash/Python access over the KG + raw files.
+2. **AutoHarness Code Verifier (`v0.2` — DeepMind pattern):** Synthesizes executable Python invariant checks (exclude focal PO from competing supply, empty/role-hidden tables = `unknown` not `0`, `P(complete) <= E[fill]`, recompute flags at cutoff, verify citations) and triggers bounded retry with counterexamples on violation.
+3. **Harness² Meta-Loop (`v0.2` — Google Cloud AI Research pattern):** Runs `Propose -> Probe -> Compose` using historical replay (`<= t` fit, `t+1..t+k` score, zero answer-key access) to keep only harness edits that empirically beat the baseline and persist reusable experience into `KnowledgeStore`.
