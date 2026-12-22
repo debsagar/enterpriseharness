@@ -20,6 +20,9 @@ _PO_ID_RE = re.compile(r"\b([A-Z]{2,5}-ORD-\d{4}-\d+)\b")
 _FLAG_EXPLICIT_RE = re.compile(r"\bflag\s+([a-z][a-z0-9]*_[a-z0-9_]+)\b", re.IGNORECASE)
 _REVIEW_DATE_RE = re.compile(r"\breview\s+(\d{4}-\d{2}-\d{2})\b", re.IGNORECASE)
 _DEFERRED_REVIEWS_RE = re.compile(r"\bafter\s+(\d+)\s+reviews?\b", re.IGNORECASE)
+_NEGATED_DEFER_RE = re.compile(
+    r"\b(?:not|never|don't|do not|cannot|can't)\s+(?:be\s+)?deferred\b", re.IGNORECASE
+)
 _DECISION_SUBJ_RE = re.compile(
     r"Decision\s+on\s+([A-Z0-9_-]+(?:\s+[A-Z0-9_-]+)?)\s*:\s*([a-zA-Z_ ]+)",
     re.IGNORECASE,
@@ -83,7 +86,8 @@ def _load_jsonl(path: Path, cutoff: date) -> list[dict[str, Any]]:
         if not isinstance(rec, dict):
             continue
         rec_d = _record_date(rec)
-        if rec_d is not None and rec_d > cutoff:
+        # Fail closed: drop undated or future records
+        if rec_d is None or rec_d > cutoff:
             continue
         rows.append(rec)
     return rows
@@ -134,7 +138,11 @@ def _classify_warehouse(warehouse_name: str) -> str:
     for tok in _NON_RELEASED_WAREHOUSE_TOKENS:
         if tok in low:
             return "non_released"
-    return "released"
+    if "finished" in low or low.startswith("fg") or " fg " in f" {low} ":
+        return "finished_goods"
+    if "raw material" in low or "raw_material" in low or "rm -" in low:
+        return "raw_material"
+    return "released_other"
 
 
 # ---------------------------------------------------------------------------
@@ -257,8 +265,9 @@ def induce_decision_norms(sandbox_dir: Path, cutoff_date: str) -> dict[str, Any]
             if rec_d and next_rev_d and next_rev_d > rec_d:
                 cadence_gaps.append((next_rev_d - rec_d).days)
 
-        # Check deferred ToDos
-        if "deferred" in desc.lower():
+        # Check deferred ToDos (negation-safe)
+        low_desc = desc.lower()
+        if "deferred" in low_desc and not _NEGATED_DEFER_RE.search(desc):
             m_cap = _DEFERRED_REVIEWS_RE.search(desc)
             if m_cap:
                 explicit_deferral_caps.append(int(m_cap.group(1)))
@@ -293,19 +302,48 @@ def induce_decision_norms(sandbox_dir: Path, cutoff_date: str) -> dict[str, Any]
                 }
             )
 
-    # 3. Compute consecutive review day gaps from mail decision timelines
+    # 3. Compute consecutive review day gaps AND chronological state transitions P(action_{t+1} | prior_flag)
+    transition_after_flag: dict[str, Counter[str]] = defaultdict(Counter)
+    transition_citations: dict[tuple[str, str], list[str]] = defaultdict(list)
+    total_mail_approvals = 0
     for _doc_id, evs in doc_events.items():
-        mail_dates = sorted(
-            {
-                _parse_date(e["date"])
-                for e in evs
-                if e["source"] == "mail" and _parse_date(e["date"]) is not None
-            }
+        mail_evs = sorted(
+            [e for e in evs if e["source"] == "mail" and _parse_date(e["date"]) is not None],
+            key=lambda x: x["date"],
         )
-        for d1, d2 in zip(mail_dates, mail_dates[1:], strict=False):
-            gap = (d2 - d1).days
-            if 0 < gap <= 14:
-                cadence_gaps.append(gap)
+        for e in mail_evs:
+            if e["action"] == "approve":
+                total_mail_approvals += 1
+        for prev_ev, next_ev in zip(mail_evs, mail_evs[1:], strict=False):
+            d1 = _parse_date(prev_ev["date"])
+            d2 = _parse_date(next_ev["date"])
+            if d1 and d2:
+                gap = (d2 - d1).days
+                if 0 < gap <= 14:
+                    cadence_gaps.append(gap)
+            if prev_ev["action"] == "request_info":
+                prev_flags = prev_ev.get("flags") or ["unflagged_hold"]
+                nxt_act = next_ev["action"]
+                for fl in prev_flags:
+                    transition_after_flag[fl][nxt_act] += 1
+                    tc = transition_citations[(fl, nxt_act)]
+                    if next_ev.get("citation") and next_ev["citation"] not in tc and len(tc) < 4:
+                        tc.append(next_ev["citation"])
+
+    transition_summary: dict[str, dict[str, Any]] = {}
+    for fl, counter in sorted(transition_after_flag.items()):
+        tot = sum(counter.values())
+        transition_summary[fl] = {
+            "total_transitions": tot,
+            "next_actions": {
+                act: {
+                    "count": cnt,
+                    "share": round(cnt / tot, 4) if tot else 0.0,
+                    "sample_citations": transition_citations.get((fl, act), []),
+                }
+                for act, cnt in counter.most_common()
+            },
+        }
 
     review_cadence_days: int | float | None = None
     if cadence_gaps:
@@ -345,9 +383,30 @@ def induce_decision_norms(sandbox_dir: Path, cutoff_date: str) -> dict[str, Any]
             "actions": breakdown,
         }
 
-    # 5. Identify Draft POs that were already deferred or rejected (vs active pending review)
+    # 5. Resolve latest chronological disposition per PO (handles reopened drafts cleanly)
+    latest_disposition: dict[str, dict[str, Any]] = {}
+    for doc_id, evs in doc_events.items():
+        ordered = sorted(evs, key=lambda x: (x.get("date") or "", 1 if x.get("source") == "mail" else 0))
+        if ordered:
+            latest_disposition[doc_id] = ordered[-1]
+
     deferred_or_rejected_draft_pos: list[dict[str, Any]] = []
+    excluded_active_ids: set[str] = set()
     for doc_id, info in sorted({**rejected_docs, **deferred_docs}.items()):
+        last_ev = latest_disposition.get(doc_id)
+        # If a newer request_info/review_scheduled/approve event occurred after rejection/deferral, it was reopened
+        if (
+            last_ev
+            and last_ev.get("date", "") > info.get("date", "")
+            and last_ev.get("action")
+            in (
+                "request_info",
+                "review_scheduled",
+                "approve",
+            )
+        ):
+            continue
+        excluded_active_ids.add(doc_id)
         po_meta = po_status_by_id.get(doc_id)
         is_still_draft = bool(po_meta and (po_meta.get("docstatus") == 0 or po_meta.get("status") == "Draft"))
         entry = {
@@ -360,7 +419,7 @@ def induce_decision_norms(sandbox_dir: Path, cutoff_date: str) -> dict[str, Any]
 
     pending_review_pos: list[dict[str, Any]] = []
     for doc_id, evs in sorted(doc_events.items()):
-        if doc_id in deferred_docs or doc_id in rejected_docs or doc_id in approved_docs:
+        if doc_id in excluded_active_ids or doc_id in approved_docs:
             continue
         po_meta = po_status_by_id.get(doc_id)
         if po_meta and po_meta.get("docstatus") != 0 and po_meta.get("status") != "Draft":
@@ -370,9 +429,13 @@ def induce_decision_norms(sandbox_dir: Path, cutoff_date: str) -> dict[str, Any]
         if not req_evs and not rev_evs:
             continue
         req_evs_sorted = sorted(req_evs, key=lambda x: x["date"])
-        next_rev = max((e["next_review_date"] for e in rev_evs if e.get("next_review_date")), default=None)
+        # Use the latest scheduling event by date (not max(next_review_date), which fails on earlier reschedules)
+        rev_evs_sorted = sorted(rev_evs, key=lambda x: x["date"])
+        next_rev = rev_evs_sorted[-1]["next_review_date"] if rev_evs_sorted else None
         last_flags: list[str] = []
-        for e in reversed(evs):
+        for e in sorted(
+            evs, key=lambda x: (x.get("date") or "", 1 if x.get("source") == "mail" else 0), reverse=True
+        ):
             if e.get("flags"):
                 last_flags = list(e["flags"])
                 break
@@ -392,7 +455,9 @@ def induce_decision_norms(sandbox_dir: Path, cutoff_date: str) -> dict[str, Any]
         "review_cadence_samples": len(cadence_gaps),
         "deferral_cap": deferral_cap,
         "deferral_cap_citations": deferral_cap_citations,
+        "total_mail_approvals": total_mail_approvals,
         "action_frequencies_by_flag": action_frequencies_by_flag,
+        "transition_after_flag": transition_summary,
         "deferred_or_rejected_draft_pos": deferred_or_rejected_draft_pos,
         "deferred_po_ids": sorted(deferred_docs.keys()),
         "rejected_po_ids": sorted(rejected_docs.keys()),
@@ -441,6 +506,9 @@ def compute_supply_snapshot(
         except json.JSONDecodeError:
             continue
         f_date = str(parsed.get("as_of") or payload.get("date") or "")
+        f_d = _parse_date(f_date)
+        if f_d is None or f_d > cutoff:
+            continue
         if f_date >= latest_forecast_date and isinstance(parsed.get("daily_material_forecast"), dict):
             latest_forecast_date = f_date
             latest_forecast_cid = str(rec.get("canonical_id") or "")
@@ -461,13 +529,17 @@ def compute_supply_snapshot(
         }
 
     released_stock: dict[str, float] = defaultdict(float)
+    shippable_fg_stock: dict[str, float] = defaultdict(float)
+    raw_material_stock: dict[str, float] = defaultdict(float)
     quarantine_stock: dict[str, float] = defaultdict(float)
     other_stock: dict[str, float] = defaultdict(float)
-    burn_14d_qty: dict[str, float] = defaultdict(float)
-    burn_14d_dates: dict[str, set[date]] = defaultdict(set)
+    # Net SLEs by (voucher_no, item_code, sle_date) so internal transfers don't masquerade as consumption
+    voucher_released_net: dict[tuple[str, str, date], float] = defaultdict(float)
+    fg_prod_7d_qty: dict[str, float] = defaultdict(float)
     earliest_sle_date: date | None = None
 
     window_start = cutoff - timedelta(days=13)
+    prod_window_start = cutoff - timedelta(days=6)
 
     for rec in sles_raw:
         payload = rec.get("payload") or {}
@@ -484,7 +556,13 @@ def compute_supply_snapshot(
 
         if wh_class == "quarantine":
             quarantine_stock[code] += qty
-        elif wh_class == "released":
+        elif wh_class == "finished_goods":
+            released_stock[code] += qty
+            shippable_fg_stock[code] += qty
+        elif wh_class == "raw_material":
+            released_stock[code] += qty
+            raw_material_stock[code] += qty
+        elif wh_class == "released_other":
             released_stock[code] += qty
         else:
             other_stock[code] += qty
@@ -493,9 +571,19 @@ def compute_supply_snapshot(
         if sle_d is not None:
             if earliest_sle_date is None or sle_d < earliest_sle_date:
                 earliest_sle_date = sle_d
-            if wh_class == "released" and qty < 0 and window_start <= sle_d <= cutoff:
-                burn_14d_qty[code] += abs(qty)
-                burn_14d_dates[code].add(sle_d)
+            if (
+                wh_class in ("finished_goods", "raw_material", "released_other")
+                and window_start <= sle_d <= cutoff
+            ):
+                vno = str(payload.get("voucher_no") or rec.get("native_id") or "")
+                voucher_released_net[(vno, code, sle_d)] += qty
+            if wh_class == "finished_goods" and qty > 0 and prod_window_start <= sle_d <= cutoff:
+                fg_prod_7d_qty[code] += qty
+
+    burn_14d_qty: dict[str, float] = defaultdict(float)
+    for (_vno, code, _sle_d), net_qty in voucher_released_net.items():
+        if net_qty < 0:
+            burn_14d_qty[code] += abs(net_qty)
 
     # Effective denominator for 14-day empirical burn rate (bounded by available history)
     if earliest_sle_date is not None:
@@ -596,6 +684,8 @@ def compute_supply_snapshot(
             "stock_uom": meta.get("stock_uom", ""),
             "reorder_levels": meta.get("reorder_levels", []),
             "released_stock": rel,
+            "shippable_fg_stock": round(shippable_fg_stock.get(code, 0.0), 4),
+            "raw_material_stock": round(raw_material_stock.get(code, 0.0), 4),
             "quarantine_stock": quar,
             "other_non_released_stock": oth,
             "submitted_open_po_qty": submitted_open_qty,
@@ -606,6 +696,7 @@ def compute_supply_snapshot(
             "recent_14d_burn_qty": burn_qty,
             "burn_window_days": observed_window_days,
             "daily_burn_rate": daily_burn,
+            "recent_7d_fg_released_qty": round(fg_prod_7d_qty.get(code, 0.0), 4),
             "planner_forecast_daily": round(forecast_daily, 4) if forecast_daily is not None else None,
             "projected_2d_released_stock": proj_2d,
             "projected_next_review_released_stock": proj_next_rev,
@@ -640,9 +731,30 @@ def compute_fulfilment_pressure(
 
     sos_raw = _load_jsonl(sandbox_dir / "erp" / "Sales_Order.jsonl", cutoff)
     wos_raw = _load_jsonl(sandbox_dir / "erp" / "Work_Order.jsonl", cutoff)
-    ncs_raw = _load_jsonl(sandbox_dir / "qms" / "Non_Conformance.jsonl", cutoff)
-    qis_raw = _load_jsonl(sandbox_dir / "qms" / "Quality_Inspection.jsonl", cutoff)
+    boms_raw = _load_jsonl(sandbox_dir / "erp" / "BOM.jsonl", cutoff)
+    ncs_path = sandbox_dir / "qms" / "Non_Conformance.jsonl"
+    qis_path = sandbox_dir / "qms" / "Quality_Inspection.jsonl"
+    qms_nc_visible = ncs_path.exists() and ncs_path.stat().st_size > 0
+    qms_qi_visible = qis_path.exists() and qis_path.stat().st_size > 0
+    ncs_raw = _load_jsonl(ncs_path, cutoff) if qms_nc_visible else []
+    qis_raw = _load_jsonl(qis_path, cutoff) if qms_qi_visible else []
     batches_raw = _load_jsonl(sandbox_dir / "erp" / "Batch.jsonl", cutoff)
+
+    # Map SKU -> BOM raw-material components for recovery capacity estimation
+    bom_components_by_sku: dict[str, list[dict[str, Any]]] = {}
+    for rec in boms_raw:
+        payload = rec.get("payload") or {}
+        if payload.get("docstatus") == 2:
+            continue
+        sku = str(payload.get("item") or "")
+        if not sku:
+            continue
+        comps: list[dict[str, Any]] = []
+        for row in payload.get("items") or []:
+            if isinstance(row, dict) and row.get("item_code"):
+                comps.append({"item_code": str(row["item_code"]), "qty": float(row.get("qty") or 0.0)})
+        if comps:
+            bom_components_by_sku[sku] = comps
 
     # Map QI and Batch -> item_code for joining Non_Conformance records to SKUs
     qi_item: dict[str, str] = {}
@@ -759,6 +871,29 @@ def compute_fulfilment_pressure(
                 }
             )
 
+    # Track empirical historical partial-delivery / 1-unit-short slip rate across visible SOs <= cutoff
+    hist_with_deliveries = 0
+    hist_one_unit_short = 0
+    hist_completed_late = 0
+    for rec in sos_raw:
+        payload = rec.get("payload") or {}
+        if payload.get("docstatus") != 1:
+            continue
+        status_low = str(payload.get("status") or "").lower()
+        hdr_deliv = _parse_date(payload.get("delivery_date"))
+        rec_d = _record_date(rec)
+        for row in payload.get("items") or []:
+            if not isinstance(row, dict):
+                continue
+            qty = float(row.get("qty") or 0.0)
+            delivered = float(row.get("delivered_qty") or 0.0)
+            if delivered > 0:
+                hist_with_deliveries += 1
+                if 0 < (qty - delivered) <= 2.0:
+                    hist_one_unit_short += 1
+                if status_low == "completed" and hdr_deliv and rec_d and rec_d > hdr_deliv:
+                    hist_completed_late += 1
+
     # Sort open SOs per SKU in FIFO order: (delivery_date, transaction_date, sales_order_id)
     by_sku: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for line in open_so_lines:
@@ -777,12 +912,24 @@ def compute_fulfilment_pressure(
             )
         )
         item_info = items_map.get(sku, {})
-        fg_released = float(item_info.get("released_stock", 0.0))
+        # Use strictly shippable Finished Goods stock (never Raw Materials!)
+        fg_released = float(item_info.get("shippable_fg_stock", item_info.get("released_stock", 0.0)))
         fg_quarantine = float(item_info.get("quarantine_stock", 0.0))
+        fg_prod_7d = float(item_info.get("recent_7d_fg_released_qty", 0.0))
         open_wos = open_wos_by_sku.get(sku, [])
         open_wo_rem_qty = round(sum(w["remaining_qty"] for w in open_wos), 4)
         nc_cits = nc_14d_by_sku.get(sku, [])
         rej_qi_cits = qi_rejected_14d.get(sku, [])
+
+        # Incoming submitted POs for BOM components (recovery capacity before deadline)
+        bom_incoming: list[str] = []
+        for comp in bom_components_by_sku.get(sku, []):
+            c_info = items_map.get(comp["item_code"], {})
+            for po in c_info.get("active_competing_pos") or []:
+                if not po.get("is_draft") and po.get("remaining_qty", 0) > 0:
+                    bom_incoming.append(
+                        f"{comp['item_code']}:+{po['remaining_qty']}({po['po_id']} due {po.get('schedule_date') or 'n/a'})"
+                    )
 
         competing_ahead = 0.0
         competing_overdue_ahead = 0.0
@@ -796,14 +943,16 @@ def compute_fulfilment_pressure(
                 "competing_overdue_ahead_qty": round(competing_overdue_ahead, 4),
                 "released_fg_stock": round(fg_released, 4),
                 "quarantine_fg_stock": round(fg_quarantine, 4),
+                "recent_7d_fg_released_qty": round(fg_prod_7d, 4),
+                "bom_incoming_supply": bom_incoming[:4],
                 "net_fg_surplus_shortfall": net_surplus,
                 "open_work_orders_count": len(open_wos),
                 "open_work_orders_remaining_qty": open_wo_rem_qty,
                 "open_work_orders": open_wos,
-                "recent_14d_nc_count": len(nc_cits),
-                "recent_14d_nc_citations": nc_cits[:5],
-                "recent_14d_rejected_qi_count": len(rej_qi_cits),
-                "recent_14d_rejected_qi_citations": rej_qi_cits[:5],
+                "recent_14d_nc_count": len(nc_cits) if qms_nc_visible else None,
+                "recent_14d_nc_citations": nc_cits[:5] if qms_nc_visible else [],
+                "recent_14d_rejected_qi_count": len(rej_qi_cits) if qms_qi_visible else None,
+                "recent_14d_rejected_qi_citations": rej_qi_cits[:5] if qms_qi_visible else [],
                 "recent_30d_completed_orders_on_sku": completed_30d_by_sku.get(sku, 0),
             }
             enriched_orders.append(enriched)
@@ -827,10 +976,19 @@ def compute_fulfilment_pressure(
 
     enriched_orders.sort(key=lambda x: (x["delivery_date"] or "9999-12-31", x["sales_order_id"]))
 
+    unique_open_so_ids = {x["sales_order_id"] for x in enriched_orders}
+    unique_overdue_so_ids = {x["sales_order_id"] for x in enriched_orders if x["is_overdue"]}
+
     return {
         "cutoff_date": cutoff_date,
-        "total_open_sales_orders": len(enriched_orders),
-        "overdue_sales_orders": sum(1 for x in enriched_orders if x["is_overdue"]),
+        "total_open_sales_orders": len(unique_open_so_ids),
+        "overdue_sales_orders": len(unique_overdue_so_ids),
+        "qms_visible": qms_nc_visible or qms_qi_visible,
+        "historical_delivery_stats": {
+            "orders_with_deliveries": hist_with_deliveries,
+            "near_miss_1_to_2_short_count": hist_one_unit_short,
+            "completed_late_count": hist_completed_late,
+        },
         "open_sales_orders": enriched_orders,
         "sku_pressure_summary": sku_pressure_summary,
     }

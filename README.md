@@ -22,21 +22,22 @@ Retrieval and log archaeology are solved at this scale. The real gap is **prospe
 
 All runs execute over identical, opaque-ID (`T3-XXXX`), uniform 43-file role-scoped sandboxes with strict `business_date <= cutoff_date` enforcement, zero future-record leakage, and verified workspace citation checks. See [`BENCHMARK_SPEC.md`](BENCHMARK_SPEC.md) for full grading and audit hygiene rules.
 
-| Metric | Stock Codex (`gpt-6.2-sol`) | Stock Codex (`gpt-6.3-astra`) | **`EnterpriseHarness` (`gpt-6.3-astra`)** |
-|---|---:|---:|---:|
-| **Overall Pass Rate** | 80.0% (20/25) | 80.0% (20/25) | **84.0% (21/25)** |
-| **Mean Score** | 0.8690 | 0.8832 | **0.9445** |
-| `t3_flip_triage` (7) | 57.1% (4/7) · flip `0/2` | 85.7% (6/7) · flip `1/2` | **100.0% (7/7) · flip `2/2`** |
-| `t3_uncertainty_policy` (7) | 85.7% (6/7) · supply `85.7%` | 85.7% (6/7) · supply `85.7%` | **100.0% (7/7) · supply `100.0%`** |
-| `t3_fulfilment_cohort` (6) | 100.0% (6/6) · Brier `0.075` · fill MAE `0.100` | 83.3% (5/6) · Brier `0.120` · fill MAE `0.103` | 66.7% (4/6) · Brier `0.137` · **fill MAE `0.076`** |
-| `t3_next_review_loop` (5) | 80.0% (4/5) · cp `95.0%` | 60.0% (3/5) · cp `85.0%` | 60.0% (3/5) · cp `85.0%` |
-| **Citation Provenance** | 99.4% (272/273, 1 fabricated) | 100.0% (286/286, 0 fabricated) | **100.0% (340/340, 0 fabricated)** |
-| **Mean Effort (Cmds / Time)** | 6.24 cmds / 37.8s | 6.12 cmds / 35.9s | 7.48 cmds / 42.0s |
+| Metric | Stock Codex (`gpt-6.2-sol`) | Stock Codex (`gpt-6.3-astra`) | `EnterpriseHarness v0.1` (`gpt-6.3-astra`) | **`EnterpriseHarness v0.2` (`gpt-6.3-astra`)** |
+|---|---:|---:|---:|---:|
+| **Overall Pass Rate** | 80.0% (20/25) | 80.0% (20/25) | 84.0% (21/25) | **88.0% (22/25)** |
+| **Mean Score** | 0.8690 | 0.8832 | 0.9445 | **0.9469** |
+| `t3_flip_triage` (7) | 57.1% (4/7) · flip `0/2` | 85.7% (6/7) · flip `1/2` | **100.0% (7/7) · flip `2/2`** | **100.0% (7/7) · flip `2/2`** |
+| `t3_next_review_loop` (5) | 80.0% (4/5) · cp `95.0%` | 60.0% (3/5) · cp `85.0%` | 60.0% (3/5) · cp `85.0%` | **100.0% (5/5) · cp `100.0%` (20/20)** |
+| `t3_uncertainty_policy` (7) | 85.7% (6/7) · supply `85.7%` | 85.7% (6/7) · supply `85.7%` | **100.0% (7/7) · supply `100.0%`** | 85.7% (6/7) · **supply `100.0%`** |
+| `t3_fulfilment_cohort` (6) | 100.0% (6/6) · Brier `0.075` · fill MAE `0.100` | 83.3% (5/6) · Brier `0.120` · fill MAE `0.103` | 66.7% (4/6) · Brier `0.137` · **fill MAE `0.076`** | 66.7% (4/6) · Brier `0.179` · **fill MAE `0.097`** |
+| **Citation Provenance** | 99.4% (272/273, 1 fabricated) | 100.0% (286/286, 0 fabricated) | 100.0% (340/340, 0 fabricated) | **100.0% (368/368, 0 fabricated)** |
+| **Mean Effort (Cmds / Wall Clock)** | 6.24 cmds / 37.8s | 6.12 cmds / 35.9s | 7.48 cmds / 42.0s | **5.92 cmds / 34.6s** |
 
 Saved scorecards:
 - [`benchmarks/type3_prospective/results/stock-codex-gpt-6.2-sol.json`](benchmarks/type3_prospective/results/stock-codex-gpt-6.2-sol.json)
 - [`benchmarks/type3_prospective/results/stock-codex-gpt-6.3-astra.json`](benchmarks/type3_prospective/results/stock-codex-gpt-6.3-astra.json)
 - [`benchmarks/type3_prospective/results/enterpriseharness-gpt-6.3-astra.json`](benchmarks/type3_prospective/results/enterpriseharness-gpt-6.3-astra.json)
+- [`benchmarks/type3_prospective/results/enterpriseharness-v02-gpt-6.3-astra.json`](benchmarks/type3_prospective/results/enterpriseharness-v02-gpt-6.3-astra.json)
 
 **Honest scope note:** These 25 tasks come from a single simulated company (`live-180d-codex` Run #1) and serve as our development benchmark. External generalization claims require freezing a fresh, uninspected Run #2 and evaluating the same locked adapters head-to-head.
 
@@ -62,9 +63,11 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the layer-by-layer breakd
 │   ├── contracts.py                   # TaskPacket, AnswerKey, RunResult, GradeResult, CorrectionCard
 │   ├── sandbox.py                     # ObservableLakeView, uniform 43-file exporter, verify_citations, leak_audit
 │   ├── grader.py                      # Deterministic Type-3 grader (plain research metrics)
-│   ├── knowledge_store.py             # Versioned LearnedRule & CorrectionCard store
-│   ├── replay.py                      # Pure observable-record Event-Clock analyzer
-│   ├── harness.py                     # EnterpriseHarness (HarnessAdapter)
+│   ├── knowledge_store.py             # Versioned LearnedRule & CorrectionEntry (with valid_from)
+│   ├── ocel_kg.py                     # Schema-agnostic OCEL 2.0 Temporal KG (fail-closed, hidden=unknown)
+│   ├── replay.py                      # Observable Event-Clock analyzer (transitions, BOM, FG/RM split)
+│   ├── verifier.py                    # AutoHarness executable post-prediction invariant verifier
+│   ├── harness.py                     # EnterpriseHarness v0.2 (OCEL KG + World Model + Verifier retry)
 │   └── runners/
 │       ├── base.py                    # HarnessAdapter protocol
 │       ├── codex_cli.py               # Stock Codex CLI baseline runner

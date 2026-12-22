@@ -56,6 +56,7 @@ class CorrectionEntry:
     rule_text: str
     source_evidence: list[str] = field(default_factory=list)
     version: int = 1
+    valid_from: str = ""
     ingested_at: str = field(default_factory=_utc_now_iso)
 
     def to_dict(self) -> dict[str, Any]:
@@ -74,6 +75,7 @@ class CorrectionEntry:
             rule_text=str(data.get("rule_text", "")),
             source_evidence=ev_list,
             version=int(data.get("version", 1)),
+            valid_from=str(data.get("valid_from", "")),
             ingested_at=str(data.get("ingested_at", "")),
         )
 
@@ -113,6 +115,7 @@ class KnowledgeStore:
         scope: str,
         rule_text: str,
         source_evidence: list[str] | str | None = None,
+        valid_from: str = "",
     ) -> CorrectionEntry:
         """Append a versioned expert correction (``v1 -> v2``) without code edits."""
         if source_evidence is None:
@@ -130,16 +133,26 @@ class KnowledgeStore:
             rule_text=rule_text.strip(),
             source_evidence=ev_list,
             version=next_entry_version,
+            valid_from=valid_from.strip(),
             ingested_at=_utc_now_iso(),
         )
         self.corrections.append(entry)
         self.version += 1
         return entry
 
-    def latest_corrections(self) -> list[CorrectionEntry]:
-        """Return only the highest-version entry for each ``correction_id``."""
+    def latest_corrections(
+        self,
+        *,
+        as_of: str | None = None,
+        scopes: set[str] | None = None,
+    ) -> list[CorrectionEntry]:
+        """Return the highest-version eligible entry per ``correction_id`` (respecting ``valid_from <= as_of``)."""
         latest: dict[str, CorrectionEntry] = {}
         for entry in self.corrections:
+            if as_of and entry.valid_from and entry.valid_from > as_of:
+                continue
+            if scopes and entry.scope not in scopes and entry.scope != "general":
+                continue
             prev = latest.get(entry.correction_id)
             if prev is None or entry.version >= prev.version:
                 latest[entry.correction_id] = entry

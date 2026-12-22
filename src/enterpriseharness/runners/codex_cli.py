@@ -246,6 +246,9 @@ def run_codex_exec(
     transcript_path = out_dir / "tool_transcript.json"
 
     (out_dir / "prompt.txt").write_text(prompt, encoding="utf-8")
+    # Clear any stale prediction from a prior run in the same directory
+    if pred_path.exists():
+        pred_path.unlink()
 
     cmd = [
         "codex",
@@ -331,14 +334,14 @@ def run_codex_exec(
     transcript_path.write_text(json.dumps(transcript, indent=2) + "\n", encoding="utf-8")
 
     pred: dict[str, Any] | None = None
-    if pred_path.exists():
+    if exit_code == 0 and pred_path.exists():
         try:
             loaded = json.loads(pred_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 pred = loaded
         except json.JSONDecodeError:
             pred = None
-    if pred is None:
+    if pred is None and exit_code == 0:
         pred = _fallback_prediction_from_events(events_path)
         if pred is not None:
             pred_path.write_text(json.dumps(pred, indent=2) + "\n", encoding="utf-8")

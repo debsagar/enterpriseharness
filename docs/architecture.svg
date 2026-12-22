@@ -54,10 +54,10 @@
   <text class="subtitle" x="32" y="66">From raw multi-app enterprise logs to a queryable Event-Clock World Model and closed-loop verification</text>
 
   <!-- Minimal Legend -->
-  <rect class="tag-v1" x="850" y="28" width="34" height="17" /><text class="tag-text" x="857" y="40">v0.1</text>
-  <text class="muted" x="890" y="40">Implemented</text>
-  <rect class="tag-v2" x="978" y="28" width="34" height="17" /><text class="tag-text" x="985" y="40">v0.2</text>
-  <text class="muted" x="1018" y="40">Planned</text>
+  <rect class="tag-v1" x="836" y="28" width="48" height="17" /><text class="tag-text" x="843" y="40">Live</text>
+  <text class="muted" x="890" y="40">Implemented (v0.2)</text>
+  <rect class="tag-v2" x="1000" y="28" width="34" height="17" /><text class="tag-text" x="1007" y="40">v0.3</text>
+  <text class="muted" x="1040" y="40">Roadmap</text>
 
   <!-- =================================================================== -->
   <!-- COLUMN 1: HOW THE TEMPORAL KG IS BUILT                              -->
@@ -79,9 +79,9 @@
   <text class="arrow-label" x="197" y="262">Extract objects &amp; events</text>
 
   <!-- Temporal KG / OCEL 2.0 Visual Graph -->
-  <rect class="card-purple" x="46" y="274" width="282" height="212" />
+  <rect class="card-blue" x="46" y="274" width="282" height="212" />
   <text class="h3" x="60" y="296">Temporal KG (OCEL 2.0 IR)</text>
-  <rect class="tag-v2" x="284" y="283" width="32" height="16" /><text class="tag-text" x="290" y="294">v0.2</text>
+  <rect class="tag-v1" x="284" y="283" width="32" height="16" /><text class="tag-text" x="290" y="294">v0.2</text>
   <text class="muted" x="60" y="314">Schema-agnostic event-object graph</text>
 
   <!-- Mini Graph Diagram inside KG box -->
@@ -167,9 +167,9 @@
   <path class="arrow-green" d="M 933 252 L 933 278" />
 
   <!-- Step 3b: AutoHarness Verifier -->
-  <rect class="card-purple" x="792" y="280" width="282" height="100" />
+  <rect class="card-green" x="792" y="280" width="282" height="100" />
   <text class="h3" x="806" y="302">B. AutoHarness Code Verifier</text>
-  <rect class="tag-v2" x="1028" y="289" width="32" height="16" /><text class="tag-text" x="1034" y="300">v0.2</text>
+  <rect class="tag-v1" x="1028" y="289" width="32" height="16" /><text class="tag-text" x="1034" y="300">v0.2</text>
   <text class="body" x="806" y="324">• Checks invariants, math &amp; real IDs</text>
   <text class="body" x="806" y="342">• Rejects illegal actions → bounded retry</text>
   <text class="mono-purple" x="806" y="362">DeepMind AutoHarness pattern</text>
@@ -188,7 +188,7 @@
   <!-- =================================================================== -->
   <rect class="card-purple" x="28" y="528" width="1064" height="68" />
   <text class="step-num-purple" x="48" y="550">Continual Self-Improvement Loop — Google Harness² (Propose → Probe → Compose)</text>
-  <rect class="tag-v2" x="1044" y="538" width="32" height="16" /><text class="tag-text" x="1050" y="549">v0.2</text>
+  <rect class="tag-v2" x="1044" y="538" width="32" height="16" /><text class="tag-text" x="1050" y="549">v0.3</text>
   <text class="body" x="48" y="574">Observes execution traces (no answer-key leaks) → proposes rule/verifier/query edits → probes contrastively → composes verified updates back into the World Model &amp; KnowledgeStore</text>
 
   <!-- Feedback Arrows connecting Bottom Bar back to World Model & Query -->

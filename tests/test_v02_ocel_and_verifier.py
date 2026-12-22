@@ -1,0 +1,253 @@
+"""Offline tests for v0.2 OCEL 2.0 Temporal KG, AutoHarness Verifier, and audited bug fixes."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from enterpriseharness.harness import EnterpriseHarness
+from enterpriseharness.knowledge_store import KnowledgeStore
+from enterpriseharness.ocel_kg import TemporalOCELGraph
+from enterpriseharness.replay import analyze_sandbox
+from enterpriseharness.verifier import verify_prediction
+
+
+def _write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+
+
+def test_ocel_kg_quarantines_undated_drops_future_and_marks_hidden(tmp_path: Path) -> None:
+    _write_jsonl(
+        tmp_path / "erp" / "Purchase_Order.jsonl",
+        [
+            {
+                "canonical_id": "Purchase Order/PO-1",
+                "native_id": "PO-1",
+                "business_date": "2027-02-10",
+                "payload": {
+                    "name": "PO-1",
+                    "docstatus": 0,
+                    "status": "Draft",
+                    "items": [{"item_code": "BOT400", "qty": 100}],
+                },
+            },
+            # Undated -> must be quarantined (fail closed)
+            {
+                "canonical_id": "Purchase Order/PO-UNDATED",
+                "native_id": "PO-UNDATED",
+                "payload": {"name": "PO-UNDATED", "docstatus": 0, "status": "Draft"},
+            },
+            # Future -> must be dropped
+            {
+                "canonical_id": "Purchase Order/PO-FUTURE",
+                "native_id": "PO-FUTURE",
+                "business_date": "2027-02-20",
+                "payload": {"name": "PO-FUTURE", "docstatus": 1, "status": "To Receive"},
+            },
+        ],
+    )
+    # 0-byte role-hidden table
+    qms_p = tmp_path / "qms" / "Non_Conformance.jsonl"
+    qms_p.parent.mkdir(parents=True, exist_ok=True)
+    qms_p.write_text("", encoding="utf-8")
+
+    kg = TemporalOCELGraph.build_from_sandbox(tmp_path, "2027-02-15")
+    assert kg.quarantined_undated_count == 1
+    assert kg.dropped_future_count == 1
+    assert "PO-1" in kg.objects
+    assert "PO-UNDATED" not in kg.objects
+    assert "PO-FUTURE" not in kg.objects
+    assert kg.is_table_visible("erp/Purchase_Order.jsonl") is True
+    assert kg.is_table_visible("qms/Non_Conformance.jsonl") is False
+    assert any(n["object_id"] == "BOT400" for n in kg.query_neighbors("PO-1"))
+    assert len(kg.query_object_timeline("PO-1")) == 1
+
+
+def test_autoharness_verifier_catches_invariants_and_passes_clean(tmp_path: Path) -> None:
+    _write_jsonl(
+        tmp_path / "erp" / "Purchase_Order.jsonl",
+        [
+            {
+                "canonical_id": "Purchase Order/PUR-ORD-2027-00050",
+                "native_id": "PUR-ORD-2027-00050",
+                "business_date": "2027-02-10",
+                "payload": {"name": "PUR-ORD-2027-00050", "docstatus": 0, "status": "Draft"},
+            }
+        ],
+    )
+    kg = TemporalOCELGraph.build_from_sandbox(tmp_path, "2027-02-15")
+
+    # 1. Probability contradiction + fabricated citation
+    bad_fulfil = verify_prediction(
+        {
+            "predicted_complete_on_time": True,
+            "probability_complete_on_time": 0.85,
+            "expected_fill_rate_by_due": 0.60,
+            "citations": ["FAKE-ID-999"],
+        },
+        {"family": "t3_fulfilment_cohort", "as_of": "2027-02-15"},
+        tmp_path,
+        {},
+        ocel_kg=kg,
+    )
+    assert bad_fulfil.passed is False
+    assert any("Citation provenance" in v for v in bad_fulfil.violations)
+    assert any("Mathematical probability contradiction" in v for v in bad_fulfil.violations)
+
+    # 2. Approve + will_defer contradiction
+    bad_rev = verify_prediction(
+        {
+            "next_action": "approve",
+            "will_defer_at_next_review": True,
+            "next_review_date": "2027-02-17",
+            "citations": ["Purchase Order/PUR-ORD-2027-00050"],
+        },
+        {"family": "t3_next_review_loop", "as_of": "2027-02-15"},
+        tmp_path,
+        {},
+        ocel_kg=kg,
+    )
+    assert bad_rev.passed is False
+    assert any("Logical contradiction" in v for v in bad_rev.violations)
+
+    # 3. Clean prediction passes
+    clean = verify_prediction(
+        {
+            "next_action": "approve",
+            "will_defer_at_next_review": False,
+            "next_review_date": "2027-02-17",
+            "citations": ["Purchase Order/PUR-ORD-2027-00050"],
+        },
+        {"family": "t3_next_review_loop", "as_of": "2027-02-15"},
+        tmp_path,
+        {},
+        ocel_kg=kg,
+    )
+    assert clean.passed is True
+    assert clean.violations == []
+
+
+def test_v02_fixes_focal_po_exclusion_negation_transfer_burn_and_valid_from(tmp_path: Path) -> None:
+    _write_jsonl(
+        tmp_path / "erp" / "Purchase_Order.jsonl",
+        [
+            {
+                "canonical_id": "Purchase Order/PUR-ORD-2027-00010",
+                "native_id": "PUR-ORD-2027-00010",
+                "business_date": "2027-02-10",
+                "payload": {
+                    "name": "PUR-ORD-2027-00010",
+                    "docstatus": 0,
+                    "status": "Draft",
+                    "items": [{"item_code": "BOT400", "qty": 300, "received_qty": 0}],
+                },
+            }
+        ],
+    )
+    # Negated deferral should NOT exclude PO-00010
+    _write_jsonl(
+        tmp_path / "erp" / "ToDo.jsonl",
+        [
+            {
+                "canonical_id": "ToDo/TD-1",
+                "native_id": "TD-1",
+                "business_date": "2027-02-11",
+                "payload": {
+                    "reference_name": "PUR-ORD-2027-00010",
+                    "description": "PUR-ORD-2027-00010 must NOT be deferred; review 2027-02-13",
+                },
+            }
+        ],
+    )
+    # Internal transfer between two released warehouses must NOT count as burn
+    _write_jsonl(
+        tmp_path / "erp" / "Stock_Ledger_Entry.jsonl",
+        [
+            {
+                "canonical_id": "SLE/1",
+                "native_id": "SLE-1",
+                "business_date": "2027-02-10",
+                "payload": {
+                    "item_code": "BOT400",
+                    "warehouse": "Raw Materials - NCC",
+                    "actual_qty": 200,
+                    "voucher_no": "MAT-PRE-1",
+                },
+            },
+            {
+                "canonical_id": "SLE/2",
+                "native_id": "SLE-2",
+                "business_date": "2027-02-11",
+                "payload": {
+                    "item_code": "BOT400",
+                    "warehouse": "Raw Materials - NCC",
+                    "actual_qty": -50,
+                    "voucher_no": "MAT-STE-XFER",
+                },
+            },
+            {
+                "canonical_id": "SLE/3",
+                "native_id": "SLE-3",
+                "business_date": "2027-02-11",
+                "payload": {
+                    "item_code": "BOT400",
+                    "warehouse": "Finished Goods - NCC",
+                    "actual_qty": 50,
+                    "voucher_no": "MAT-STE-XFER",
+                },
+            },
+        ],
+    )
+    # Approval transition after flagged request_info must be captured
+    _write_jsonl(
+        tmp_path / "mail" / "Mail_Message.jsonl",
+        [
+            {
+                "canonical_id": "Mail/M1",
+                "native_id": "M1",
+                "business_date": "2027-02-05",
+                "payload": {
+                    "subject": "Decision on PUR-ORD-2027-00001: request_info",
+                    "body": "flag stock_above_reorder_target triggered.",
+                },
+            },
+            {
+                "canonical_id": "Mail/M2",
+                "native_id": "M2",
+                "business_date": "2027-02-07",
+                "payload": {
+                    "subject": "Decision on PUR-ORD-2027-00001: approve",
+                    "body": "Stock dropped below target; approved.",
+                },
+            },
+        ],
+    )
+
+    wm = analyze_sandbox(tmp_path, "2027-02-12")
+    assert "PUR-ORD-2027-00010" not in wm["decision_norms"]["deferred_po_ids"]
+    assert wm["decision_norms"]["total_mail_approvals"] == 1
+    assert (
+        wm["decision_norms"]["transition_after_flag"]["stock_above_reorder_target"]["next_actions"][
+            "approve"
+        ]["count"]
+        == 1
+    )
+    assert wm["supply_snapshot"]["items"]["BOT400"]["recent_14d_burn_qty"] == 0.0
+    assert wm["supply_snapshot"]["items"]["BOT400"]["shippable_fg_stock"] == 50.0
+    assert wm["supply_snapshot"]["items"]["BOT400"]["raw_material_stock"] == 150.0
+
+    # Focal PO excluded from competing supply in brief
+    store = KnowledgeStore()
+    store.ingest_correction("C-FUTURE", "general", "March rule", valid_from="2027-03-01")
+    store.ingest_correction("C-PAST", "general", "Feb rule", valid_from="2027-02-01")
+    harness = EnterpriseHarness(knowledge_store=store)
+    fitted = harness.fit(tmp_path, "2027-02-12")
+    brief = harness.build_world_model_brief(
+        {"prompt": "Evaluate PUR-ORD-2027-00010 for BOT400"},
+        store=fitted,
+    )
+    assert "other_active_competing_po_qty=0" in brief
+    assert "focal_po_excluded=True" in brief
+    assert "Feb rule" in brief
+    assert "March rule" not in brief
