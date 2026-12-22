@@ -50,7 +50,14 @@ def verify_prediction(
             repair_prompt="Your previous attempt did not produce a valid JSON object. Return valid JSON strictly matching the required schema.",
         )
 
-    family = str(task.get("family") or "")
+    family_raw = str(task.get("family") or "")
+    family_aliases = {
+        "policy_triage": "t3_flip_triage",
+        "supply_accounting": "t3_uncertainty_policy",
+        "fulfilment_forecast": "t3_fulfilment_cohort",
+        "review_loop_dynamics": "t3_next_review_loop",
+    }
+    family = family_aliases.get(family_raw, family_raw)
     cutoff_date = str(task.get("as_of") or task.get("cutoff_date") or "")
     cutoff_d = parse_iso_date(cutoff_date)
 

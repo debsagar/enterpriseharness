@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Type 3 Prospective Benchmark — Temporal Flip Triage",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "action",
+    "blocking_flags",
+    "citations",
+    "reasoning"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string"
+    },
+    "blocking_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reasoning": {
+      "type": "string"
+    }
+  }
+}

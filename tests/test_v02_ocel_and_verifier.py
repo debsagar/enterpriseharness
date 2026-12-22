@@ -251,3 +251,59 @@ def test_v02_fixes_focal_po_exclusion_negation_transfer_burn_and_valid_from(tmp_
     assert "focal_po_excluded=True" in brief
     assert "Feb rule" in brief
     assert "March rule" not in brief
+
+
+def test_general_harness_works_on_non_erp_stack_and_expanded_40_task_suite(tmp_path: Path) -> None:
+    # Arbitrary non-ERP company (Jira + Slack + Billing) — zero ERPNext files!
+    _write_jsonl(
+        tmp_path / "jira" / "Ticket.jsonl",
+        [
+            {
+                "canonical_id": "Ticket/ENG-404",
+                "native_id": "ENG-404",
+                "business_date": "2027-04-01",
+                "payload": {"name": "ENG-404", "status": "Open", "subject": "API latency spike on billing"},
+            }
+        ],
+    )
+    _write_jsonl(
+        tmp_path / "slack" / "Message.jsonl",
+        [
+            {
+                "canonical_id": "Message/SLK-99",
+                "native_id": "SLK-99",
+                "business_date": "2027-04-02",
+                "payload": {"reference_name": "ENG-404", "body": "Escalating ENG-404 to on-call lead."},
+            }
+        ],
+    )
+    hidden = tmp_path / "billing" / "Invoice.jsonl"
+    hidden.parent.mkdir(parents=True, exist_ok=True)
+    hidden.write_text("", encoding="utf-8")
+
+    harness = EnterpriseHarness()
+    store = harness.fit(tmp_path, "2027-04-05")
+    brief = harness.build_world_model_brief({"prompt": "What is the next action for ENG-404?"}, store=store)
+    assert "OCEL 2.0 Temporal KG — Focal Object Timelines & Neighbors" in brief
+    assert "ENG-404" in brief
+    assert "SLK-99" in brief
+    assert "billing/Invoice.jsonl" in brief
+
+    # Verify expanded 40-task Event-Clock Prospective Benchmark integrity (no t3 naming)
+    bench_dir = Path(__file__).resolve().parents[1] / "benchmarks" / "event_clock_prospective"
+    tasks = [
+        json.loads(x) for x in (bench_dir / "tasks" / "tasks.jsonl").read_text().splitlines() if x.strip()
+    ]
+    keys = [
+        json.loads(x)
+        for x in (bench_dir / "tasks" / "answer_key.jsonl").read_text().splitlines()
+        if x.strip()
+    ]
+    assert len(tasks) == 40
+    assert len(keys) == 40
+    allowed_fams = {"policy_triage", "supply_accounting", "fulfilment_forecast", "review_loop_dynamics"}
+    for t, k in zip(tasks, keys, strict=True):
+        assert t["task_id"] == k["task_id"]
+        assert t["task_id"].startswith("EC-")
+        assert t["family"] in allowed_fams
+        assert (bench_dir / "schemas" / f"{t['family']}.json").exists()

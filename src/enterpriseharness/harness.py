@@ -54,6 +54,7 @@ class EnterpriseHarness:
         knowledge_store: KnowledgeStore | None = None,
         brief_max_chars: int = 4500,
         max_verifier_retries: int = 2,
+        enable_domain_analyzers: bool = True,
     ) -> None:
         self.name = "enterpriseharness"
         self.model = model
@@ -62,6 +63,7 @@ class EnterpriseHarness:
         self.dry_run = dry_run
         self.brief_max_chars = brief_max_chars
         self.max_verifier_retries = max_verifier_retries
+        self.enable_domain_analyzers = enable_domain_analyzers
         self.knowledge_store = knowledge_store if knowledge_store is not None else KnowledgeStore()
 
     def ingest_correction(
@@ -84,8 +86,22 @@ class EnterpriseHarness:
     def fit(self, sandbox_dir: Path, cutoff_date: str) -> KnowledgeStore:
         """Induce a thread-safe Event-Clock World Model purely from observable records <= cutoff_date."""
         ocel_kg = TemporalOCELGraph.build_from_sandbox(sandbox_dir, cutoff_date)
-        world_model = analyze_sandbox(sandbox_dir, cutoff_date)
-        world_model["ocel_kg_summary"] = ocel_kg.export_summary()
+        world_model: dict[str, Any] = {
+            "cutoff_date": cutoff_date,
+            "sandbox_dir": str(Path(sandbox_dir).resolve()),
+            "ocel_kg_summary": ocel_kg.export_summary(),
+            "_ocel_kg": ocel_kg,
+        }
+        # Optional pluggable ERP Event-Clock analyzer: runs ONLY if enabled and ERP tables exist
+        has_erp_tables = any(
+            ocel_kg.is_table_visible(t)
+            for t in ("erp/Purchase_Order.jsonl", "erp/Sales_Order.jsonl", "erp/Stock_Ledger_Entry.jsonl")
+        )
+        if self.enable_domain_analyzers and has_erp_tables:
+            erp_model = analyze_sandbox(sandbox_dir, cutoff_date)
+            world_model.update(erp_model)
+            world_model["ocel_kg_summary"] = ocel_kg.export_summary()
+            world_model["_ocel_kg"] = ocel_kg
 
         # Construct a fresh per-task store (thread-safe: never mutates shared self.knowledge_store)
         store = KnowledgeStore(
@@ -229,6 +245,13 @@ class EnterpriseHarness:
                 ev = f" [ref: {', '.join(c.source_evidence[:3])}]" if c.source_evidence else ""
                 lines.append(f"- ({c.correction_id} v{c.version} | {c.scope}) {c.rule_text}{ev}")
             sections.append("\n".join(lines))
+
+        # 1b. General Schema-Agnostic OCEL 2.0 Temporal KG Brief (works for ANY app/schema: QMS, Gitea, CFO, SAP, Jira, etc.)
+        ocel_kg = world_model.get("_ocel_kg")
+        if isinstance(ocel_kg, TemporalOCELGraph):
+            generic_lines = ocel_kg.render_generic_brief(question)
+            if generic_lines:
+                sections.append("\n".join(generic_lines))
 
         # 2. Targeted Supply & Competing PO State (EXPLICITLY excluding focal PO from competing supply)
         norms = world_model.get("decision_norms") or {}
@@ -410,13 +433,21 @@ class EnterpriseHarness:
         brief = self.build_world_model_brief(task, store=store, max_chars=self.brief_max_chars)
 
         (out_dir / "event_clock_brief.txt").write_text(brief + "\n", encoding="utf-8")
+        serializable_wm = {k: v for k, v in store.world_model.items() if not k.startswith("_")}
         (out_dir / "world_model.json").write_text(
-            json.dumps(store.world_model, indent=2) + "\n", encoding="utf-8"
+            json.dumps(serializable_wm, indent=2) + "\n", encoding="utf-8"
         )
         (out_dir / "ocel_kg_summary.json").write_text(
             json.dumps(ocel_kg.export_summary(), indent=2) + "\n", encoding="utf-8"
         )
-        store.save(out_dir / "knowledge_store.json")
+        store_to_save = KnowledgeStore(
+            version=store.version,
+            cutoff_date=store.cutoff_date,
+            rules=list(store.rules),
+            corrections=list(store.corrections),
+            world_model=serializable_wm,
+        )
+        store_to_save.save(out_dir / "knowledge_store.json")
 
         base_aug_prompt = self.build_augmented_prompt(task, brief)
         schema_path = resolve_schema_path(task, self.schemas_dir)

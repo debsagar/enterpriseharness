@@ -273,6 +273,55 @@ class TemporalOCELGraph:
                 break
         return out
 
+    def find_mentioned_objects(self, text: str, *, max_objects: int = 12) -> list[str]:
+        """Schema-agnostically match any known OCEL object ID mentioned in ``text``."""
+        if not text:
+            return []
+        found: list[str] = []
+        # Sort longest first so specific IDs match before short substrings
+        for obj_id in sorted(self.objects.keys(), key=len, reverse=True):
+            if len(obj_id) < 3:
+                continue
+            if obj_id in text:
+                found.append(obj_id)
+                if len(found) >= max_objects:
+                    break
+        return found
+
+    def render_generic_brief(self, prompt_text: str, *, max_events_per_obj: int = 6) -> list[str]:
+        """Render a 100% company-agnostic OCEL 2.0 brief for any objects mentioned in ``prompt_text``."""
+        lines: list[str] = []
+        mentioned = self.find_mentioned_objects(prompt_text)
+        if not mentioned:
+            return lines
+        lines.append("[OCEL 2.0 Temporal KG — Focal Object Timelines & Neighbors]")
+        for obj_id in mentioned[:8]:
+            obj = self.objects[obj_id]
+            status = obj.attrs.get("status")
+            st_str = f", status={status}" if status is not None else ""
+            lines.append(
+                f"- {obj_id} ({obj.app}.{obj.object_type}{st_str}, seen={obj.first_seen}..{obj.last_seen})"
+            )
+            timeline = self.query_object_timeline(obj_id, limit=max_events_per_obj)
+            for ev in timeline[-max_events_per_obj:]:
+                summ = ev["summary"].replace("\n", " ")[:100]
+                lines.append(
+                    f"  * {ev['event_date']} [{ev['event_type']}/{ev['qualifier']}] {ev['event_id']}: {summ}"
+                )
+            neighbors = self.query_neighbors(obj_id, max_neighbors=6)
+            if neighbors:
+                n_str = ", ".join(f"{n['object_id']}({n['relation']})" for n in neighbors)
+                lines.append(f"  * Linked objects: {n_str}")
+        if self.hidden_or_empty_tables:
+            hidden_preview = ", ".join(sorted(self.hidden_or_empty_tables)[:8])
+            more = (
+                f" (+{len(self.hidden_or_empty_tables) - 8} more)"
+                if len(self.hidden_or_empty_tables) > 8
+                else ""
+            )
+            lines.append(f"- Role-hidden/empty tables (treat as UNKNOWN, never 0): {hidden_preview}{more}")
+        return lines
+
     def export_summary(self) -> dict[str, Any]:
         return {
             "cutoff_date": self.cutoff_date,

@@ -181,7 +181,7 @@
   <rect class="card-green" x="792" y="408" width="282" height="78" />
   <text class="h3" x="806" y="430">Verified Decision + Citations</text>
   <text class="body" x="806" y="450">• Structured JSON + 100% real record IDs</text>
-  <text class="mono-amber" x="806" y="468">Type-3 Prospective Benchmark Score</text>
+  <text class="mono-amber" x="806" y="468">Event-Clock Prospective Benchmark</text>
 
   <!-- =================================================================== -->
   <!-- BOTTOM FEEDBACK BAR: HARNESS² SELF-IMPROVEMENT LOOP                 -->

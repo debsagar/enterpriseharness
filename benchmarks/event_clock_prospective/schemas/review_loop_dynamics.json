@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Type 3 Prospective Benchmark — Next Review Loop & Deferral Forecast",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "current_round",
+    "next_review_date",
+    "will_be_deferred_on_next_review",
+    "next_decision_action",
+    "citations",
+    "reasoning"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string"
+    },
+    "current_round": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "next_review_date": {
+      "type": "string"
+    },
+    "will_be_deferred_on_next_review": {
+      "type": "boolean"
+    },
+    "next_decision_action": {
+      "type": "string"
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "reasoning": {
+      "type": "string"
+    }
+  }
+}
