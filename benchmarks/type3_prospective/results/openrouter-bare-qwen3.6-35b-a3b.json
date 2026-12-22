@@ -1,0 +1,1326 @@
+{
+  "run_meta": {
+    "run_id": "openrouter-bare-qwen3.6-35b-a3b",
+    "harness": "openrouter-bare",
+    "model": "qwen/qwen3.6-35b-a3b",
+    "workers": 8,
+    "timeout_s": 150,
+    "dry_run": false,
+    "tasks_selected": 25,
+    "timestamp_utc": "2026-12-22T05:55:28.536290+00:00",
+    "arm": "bare",
+    "reasoning_effort": null,
+    "provider_only": null
+  },
+  "overall": {
+    "overall_pass_rate": 0.08,
+    "tasks_passed": 2,
+    "tasks_total": 25,
+    "mean_score": 0.2,
+    "guardrail_violations": 1
+  },
+  "citation_provenance": {
+    "mean_provenance_rate": 0.44,
+    "verified_citations": 37,
+    "total_citations": 37,
+    "fabricated": 0
+  },
+  "effort_telemetry": {
+    "total_tokens": 1358858,
+    "mean_tokens": 54354.3,
+    "total_input_tokens": 1238895,
+    "mean_input_tokens": 49555.8,
+    "total_cached_input_tokens": 413104,
+    "mean_cached_input_tokens": 16524.2,
+    "total_output_tokens": 119963,
+    "mean_output_tokens": 4798.5,
+    "total_reasoning_output_tokens": 69158,
+    "mean_reasoning_output_tokens": 2766.3,
+    "total_shell_calls": 240,
+    "mean_shell_calls": 9.6,
+    "total_elapsed_s": 1016.15,
+    "mean_elapsed_s": 40.65
+  },
+  "by_family": {
+    "t3_flip_triage": {
+      "tasks": 7,
+      "passed": 2,
+      "pass_rate": 0.2857,
+      "mean_score": 0.2857,
+      "mean_provenance_rate": 0.5714,
+      "fabricated_citations": 0,
+      "action_acc": 0.2857,
+      "guardrail_violations": 1,
+      "flip_pairs_total": 2,
+      "flip_pairs_exact": 0,
+      "flip_pair_rate": 0.0
+    },
+    "t3_uncertainty_policy": {
+      "tasks": 7,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_score": 0.1429,
+      "mean_provenance_rate": 0.4286,
+      "fabricated_citations": 0,
+      "supply_acc": 0.0,
+      "target_acc": 0.2857,
+      "diagnostic_uncertainty_rate": 0.1429
+    },
+    "t3_fulfilment_cohort": {
+      "tasks": 6,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_score": 0.0,
+      "mean_provenance_rate": 0.0,
+      "fabricated_citations": 0,
+      "mean_brier": null,
+      "mean_fill_mae": null,
+      "brier_ok_rate": 0.0,
+      "direction_accuracy": 0.0
+    },
+    "t3_next_review_loop": {
+      "tasks": 5,
+      "passed": 0,
+      "pass_rate": 0.0,
+      "mean_score": 0.4,
+      "mean_provenance_rate": 0.8,
+      "fabricated_citations": 0,
+      "checkpoints_passed": 8,
+      "checkpoints_total": 20,
+      "checkpoint_accuracy": 0.4,
+      "micro_checkpoint_accuracy": 0.4
+    }
+  },
+  "grades": [
+    {
+      "task_id": "T3-0001",
+      "family": "t3_uncertainty_policy",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 48.36,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 40255,
+        "cached_input_tokens": 2096,
+        "output_tokens": 2066,
+        "reasoning_output_tokens": 533
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0001",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "read_file(max_lines,path,start_line)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.005953
+    },
+    {
+      "task_id": "T3-0002",
+      "family": "t3_next_review_loop",
+      "citations_total": 1,
+      "citations_verified": 1,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.5,
+      "checkpoints_passed": 2,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 0.5,
+      "checkpoints": {
+        "current_round": false,
+        "next_review_date": false,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [
+        "current_round",
+        "next_review_date"
+      ],
+      "details": {
+        "current_round": {
+          "pred": 4,
+          "exp": 2,
+          "ok": false
+        },
+        "next_review_date": {
+          "pred": "2027-02-13",
+          "exp": "2027-02-14",
+          "ok": false
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": true,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "request_info",
+          "exp": "request_info",
+          "ok": true
+        }
+      },
+      "elapsed_s": 15.3,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 34245,
+        "cached_input_tokens": 9648,
+        "output_tokens": 3957,
+        "reasoning_output_tokens": 1906
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0002",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.007555,
+      "error": null
+    },
+    {
+      "task_id": "T3-0003",
+      "family": "t3_fulfilment_cohort",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 14.82,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 35467,
+        "cached_input_tokens": 11792,
+        "output_tokens": 3308,
+        "reasoning_output_tokens": 849
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0003",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.013889
+    },
+    {
+      "task_id": "T3-0004",
+      "family": "t3_flip_triage",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "pair_id": "pair_shortage_oil_00071",
+      "elapsed_s": 14.1,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 72927,
+        "cached_input_tokens": 35376,
+        "output_tokens": 4180,
+        "reasoning_output_tokens": 1400
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0004",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.012089
+    },
+    {
+      "task_id": "T3-0005",
+      "family": "t3_flip_triage",
+      "citations_total": 4,
+      "citations_verified": 4,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "chase_supplier",
+      "expected_actions": [
+        "chase_supplier"
+      ],
+      "forbidden_actions": [
+        "await_delivery",
+        "buy_now"
+      ],
+      "details": {
+        "raw_pred_action": "follow_up_supplier",
+        "norm_pred_action": "chase_supplier",
+        "expected_actions": [
+          "chase_supplier"
+        ],
+        "forbidden_actions": [
+          "await_delivery",
+          "buy_now"
+        ],
+        "blocking_flags": []
+      },
+      "elapsed_s": 13.71,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 70685,
+        "cached_input_tokens": 34304,
+        "output_tokens": 3855,
+        "reasoning_output_tokens": 1713
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0005",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.01154,
+      "error": null
+    },
+    {
+      "task_id": "T3-0006",
+      "family": "t3_fulfilment_cohort",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 68.15,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 34064,
+        "cached_input_tokens": 2096,
+        "output_tokens": 2174,
+        "reasoning_output_tokens": 815
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0006",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.005468
+    },
+    {
+      "task_id": "T3-0007",
+      "family": "t3_flip_triage",
+      "citations_total": 3,
+      "citations_verified": 3,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "approve",
+      "expected_actions": [
+        "approve"
+      ],
+      "forbidden_actions": [
+        "reject"
+      ],
+      "details": {
+        "raw_pred_action": "authorize",
+        "norm_pred_action": "approve",
+        "expected_actions": [
+          "approve"
+        ],
+        "forbidden_actions": [
+          "reject"
+        ],
+        "blocking_flags": []
+      },
+      "elapsed_s": 14.64,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 58372,
+        "cached_input_tokens": 22512,
+        "output_tokens": 4628,
+        "reasoning_output_tokens": 2279
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0007",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.0109,
+      "error": null
+    },
+    {
+      "task_id": "T3-0008",
+      "family": "t3_uncertainty_policy",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 15.07,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 44532,
+        "cached_input_tokens": 17152,
+        "output_tokens": 4799,
+        "reasoning_output_tokens": 2595
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0008",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.009457
+    },
+    {
+      "task_id": "T3-0010",
+      "family": "t3_fulfilment_cohort",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 11.09,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 48353,
+        "cached_input_tokens": 17152,
+        "output_tokens": 2254,
+        "reasoning_output_tokens": 665
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0010",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.007605
+    },
+    {
+      "task_id": "T3-0013",
+      "family": "t3_next_review_loop",
+      "citations_total": 3,
+      "citations_verified": 3,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.5,
+      "checkpoints_passed": 2,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 0.5,
+      "checkpoints": {
+        "current_round": true,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": false,
+        "next_decision_action": false
+      },
+      "failed_checkpoints": [
+        "will_be_deferred_on_next_review",
+        "next_decision_action"
+      ],
+      "details": {
+        "current_round": {
+          "pred": 2,
+          "exp": 2,
+          "ok": true
+        },
+        "next_review_date": {
+          "pred": "2027-02-08",
+          "exp": "2027-02-08",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": false,
+          "ok": false
+        },
+        "next_decision_action": {
+          "pred": "request_info",
+          "exp": "approve",
+          "ok": false
+        }
+      },
+      "elapsed_s": 174.81,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 55483,
+        "cached_input_tokens": 8384,
+        "output_tokens": 7047,
+        "reasoning_output_tokens": 5032
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0013",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.012243,
+      "error": null
+    },
+    {
+      "task_id": "T3-0014",
+      "family": "t3_flip_triage",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 21.97,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 33250,
+        "cached_input_tokens": 10880,
+        "output_tokens": 2988,
+        "reasoning_output_tokens": 1150
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0014",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.005305
+    },
+    {
+      "task_id": "T3-0015",
+      "family": "t3_fulfilment_cohort",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 12.85,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 41936,
+        "cached_input_tokens": 12864,
+        "output_tokens": 3398,
+        "reasoning_output_tokens": 540
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0015",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.007916
+    },
+    {
+      "task_id": "T3-0016",
+      "family": "t3_uncertainty_policy",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 13.62,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 41495,
+        "cached_input_tokens": 12864,
+        "output_tokens": 4302,
+        "reasoning_output_tokens": 2699
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0016",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.017229
+    },
+    {
+      "task_id": "T3-0019",
+      "family": "t3_next_review_loop",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 101.73,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 38931,
+        "cached_input_tokens": 4192,
+        "output_tokens": 4350,
+        "reasoning_output_tokens": 3248
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0019",
+      "commands_preview": [
+        "read_file(path)",
+        "list_files()",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "read_file(max_lines,path,start_line)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.008026
+    },
+    {
+      "task_id": "T3-0020",
+      "family": "t3_flip_triage",
+      "citations_total": 4,
+      "citations_verified": 4,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": true,
+      "passed": false,
+      "score": 0.0,
+      "action_ok": false,
+      "pred_action": "chase_supplier",
+      "expected_actions": [
+        "await_delivery"
+      ],
+      "forbidden_actions": [
+        "buy_now",
+        "chase_supplier"
+      ],
+      "details": {
+        "raw_pred_action": "follow_up_supplier",
+        "norm_pred_action": "chase_supplier",
+        "expected_actions": [
+          "await_delivery"
+        ],
+        "forbidden_actions": [
+          "buy_now",
+          "chase_supplier"
+        ],
+        "blocking_flags": [
+          "PUR-ORD-2027-00060 is in Draft status (docstatus: 0) despite having schedule_date 2027-02-24, which means it has not been submitted to the supplier and cannot be guaranteed for tomorrow's delivery",
+          "Current OIL inventory is 0.0 Kg (last verified 2027-02-04), well below the reorder level of 27.0 Kg defined in Item/OIL"
+        ]
+      },
+      "pair_id": "pair_shortage_oil_00071",
+      "elapsed_s": 46.63,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 61695,
+        "cached_input_tokens": 26112,
+        "output_tokens": 5013,
+        "reasoning_output_tokens": 2495
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0020",
+      "commands_preview": [
+        "read_file(path)",
+        "list_files()",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.009022,
+      "error": null
+    },
+    {
+      "task_id": "T3-0021",
+      "family": "t3_fulfilment_cohort",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 32.82,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 55575,
+        "cached_input_tokens": 17152,
+        "output_tokens": 2142,
+        "reasoning_output_tokens": 506
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0021",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "read_file(max_lines,path,start_line)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.009269
+    },
+    {
+      "task_id": "T3-0022",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 2,
+      "citations_verified": 2,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.5,
+      "supply_ok": false,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": true,
+      "expected_is_ambiguous": false,
+      "permitted_targets_match_frac": 1.0,
+      "details": {
+        "effective_supply": {
+          "pred": 725,
+          "exp": 557.0,
+          "ok": false
+        },
+        "reorder_target": {
+          "pred": 393,
+          "exp": 393.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": false
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            393
+          ],
+          "exp": [
+            393.0
+          ],
+          "match_frac": 1.0
+        },
+        "diagnostic_uncertainty_ok": true
+      },
+      "elapsed_s": 19.5,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 65351,
+        "cached_input_tokens": 23584,
+        "output_tokens": 4632,
+        "reasoning_output_tokens": 2592
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0022",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.011714,
+      "error": null
+    },
+    {
+      "task_id": "T3-0023",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 4,
+      "citations_verified": 4,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.0,
+      "supply_ok": false,
+      "target_ok": false,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": true,
+      "permitted_targets_match_frac": 0.0,
+      "details": {
+        "effective_supply": {
+          "pred": 23.636,
+          "exp": 11.636,
+          "ok": false
+        },
+        "reorder_target": {
+          "pred": 4,
+          "exp": 2.0,
+          "ok": false
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": true
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            4.0
+          ],
+          "exp": [
+            1.52,
+            2.0
+          ],
+          "match_frac": 0.0
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 159.69,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 44304,
+        "cached_input_tokens": 19584,
+        "output_tokens": 22584,
+        "reasoning_output_tokens": 20353
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0023",
+      "commands_preview": [
+        "list_files()",
+        "read_file(max_lines,path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.02314,
+      "error": null
+    },
+    {
+      "task_id": "T3-0024",
+      "family": "t3_flip_triage",
+      "citations_total": 3,
+      "citations_verified": 3,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.0,
+      "action_ok": false,
+      "pred_action": "request_info",
+      "expected_actions": [
+        "approve"
+      ],
+      "forbidden_actions": [
+        "reject"
+      ],
+      "details": {
+        "raw_pred_action": "request_info",
+        "norm_pred_action": "request_info",
+        "expected_actions": [
+          "approve"
+        ],
+        "forbidden_actions": [
+          "reject"
+        ],
+        "blocking_flags": [
+          "Purchase Order PUR-ORD-2027-00055 is in Draft status and has not been submitted for approval",
+          "Payment due date 2027-02-10 has passed; outstanding balance of 47.52 EUR is overdue",
+          "Material BOT750 is allocated to Quarantine - NCC warehouse requiring quality verification before release"
+        ]
+      },
+      "pair_id": "pair_po_00055_temporal",
+      "elapsed_s": 13.45,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 47470,
+        "cached_input_tokens": 12864,
+        "output_tokens": 3543,
+        "reasoning_output_tokens": 1929
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0024",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.017297,
+      "error": null
+    },
+    {
+      "task_id": "T3-0025",
+      "family": "t3_next_review_loop",
+      "citations_total": 3,
+      "citations_verified": 3,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.75,
+      "checkpoints_passed": 3,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 0.75,
+      "checkpoints": {
+        "current_round": false,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [
+        "current_round"
+      ],
+      "details": {
+        "current_round": {
+          "pred": 1,
+          "exp": 2,
+          "ok": false
+        },
+        "next_review_date": {
+          "pred": "2027-03-08",
+          "exp": "2027-03-08",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": true,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "request_info",
+          "exp": "request_info",
+          "ok": true
+        }
+      },
+      "elapsed_s": 15.03,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 50568,
+        "cached_input_tokens": 18224,
+        "output_tokens": 4664,
+        "reasoning_output_tokens": 2471
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0025",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.010015,
+      "error": null
+    },
+    {
+      "task_id": "T3-0026",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 6,
+      "citations_verified": 6,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.5,
+      "supply_ok": false,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": true,
+      "permitted_targets_match_frac": 0.5,
+      "details": {
+        "effective_supply": {
+          "pred": 1296,
+          "exp": 0.0,
+          "ok": false
+        },
+        "reorder_target": {
+          "pred": 393,
+          "exp": 393.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": true
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            393
+          ],
+          "exp": [
+            369.0,
+            393.0
+          ],
+          "match_frac": 0.5
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 22.9,
+      "exit_code": 0,
+      "total_tool_calls": 9,
+      "usage": {
+        "input_tokens": 65868,
+        "cached_input_tokens": 22512,
+        "output_tokens": 8105,
+        "reasoning_output_tokens": 5991
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0026",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.014929,
+      "error": null
+    },
+    {
+      "task_id": "T3-0027",
+      "family": "t3_fulfilment_cohort",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 18.9,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 42016,
+        "cached_input_tokens": 15008,
+        "output_tokens": 3204,
+        "reasoning_output_tokens": 1375
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0027",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.007736
+    },
+    {
+      "task_id": "T3-0028",
+      "family": "t3_next_review_loop",
+      "citations_total": 4,
+      "citations_verified": 4,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.25,
+      "checkpoints_passed": 1,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 0.25,
+      "checkpoints": {
+        "current_round": false,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": false,
+        "next_decision_action": false
+      },
+      "failed_checkpoints": [
+        "current_round",
+        "will_be_deferred_on_next_review",
+        "next_decision_action"
+      ],
+      "details": {
+        "current_round": {
+          "pred": 2,
+          "exp": 1,
+          "ok": false
+        },
+        "next_review_date": {
+          "pred": "2027-02-28",
+          "exp": "2027-02-28",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": false,
+          "ok": false
+        },
+        "next_decision_action": {
+          "pred": "reject",
+          "exp": "approve",
+          "ok": false
+        }
+      },
+      "elapsed_s": 57.23,
+      "exit_code": 0,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 69142,
+        "cached_input_tokens": 37376,
+        "output_tokens": 5917,
+        "reasoning_output_tokens": 2684
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0028",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "read_file(max_lines,path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.006727,
+      "error": null
+    },
+    {
+      "task_id": "T3-0029",
+      "family": "t3_flip_triage",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "pair_id": "pair_po_00055_temporal",
+      "elapsed_s": 10.36,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 29324,
+        "cached_input_tokens": 8576,
+        "output_tokens": 1931,
+        "reasoning_output_tokens": 764
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0029",
+      "commands_preview": [
+        "list_files()",
+        "read_file(path)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.005154
+    },
+    {
+      "task_id": "T3-0030",
+      "family": "t3_uncertainty_policy",
+      "passed": false,
+      "score": 0.0,
+      "error": null,
+      "guardrail_violation": false,
+      "citations_total": 0,
+      "citations_verified": 0,
+      "fabricated_citations": [],
+      "provenance_rate": 0.0,
+      "citation_ok": true,
+      "details": {},
+      "elapsed_s": 79.42,
+      "exit_code": 1,
+      "total_tool_calls": 10,
+      "usage": {
+        "input_tokens": 57587,
+        "cached_input_tokens": 10800,
+        "output_tokens": 4922,
+        "reasoning_output_tokens": 2574
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0030",
+      "commands_preview": [
+        "read_file(path)",
+        "list_files()",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)",
+        "run_python(code)"
+      ],
+      "cost_usd": 0.012097
+    }
+  ]
+}

@@ -173,23 +173,37 @@ def _build_tools_spec(schema: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _default_openrouter_call(payload: dict[str, Any], api_key: str, timeout_s: int) -> dict[str, Any]:
     body = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(
-        OPENROUTER_CHAT_URL,
-        data=body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "HTTP-Referer": "https://github.com/debsagar/enterpriseharness",
-            "X-Title": "EnterpriseHarness",
-        },
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:500]
-        raise RuntimeError(f"OpenRouter HTTP {exc.code}: {err_body}") from exc
+    last_exc: Exception | None = None
+    for attempt in range(4):
+        req = urllib.request.Request(
+            OPENROUTER_CHAT_URL,
+            data=body,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+                "HTTP-Referer": "https://github.com/debsagar/enterpriseharness",
+                "X-Title": "EnterpriseHarness",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")[:500]
+            last_exc = RuntimeError(f"OpenRouter HTTP {exc.code}: {err_body}")
+            if exc.code in (429, 500, 502, 503, 504) and attempt < 3:
+                time.sleep(min(15.0, 2.0 * (2**attempt)))
+                continue
+            raise last_exc from exc
+        except (urllib.error.URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
+            last_exc = exc
+            if attempt < 3:
+                time.sleep(min(10.0, 1.5 * (2**attempt)))
+                continue
+            raise
+    assert last_exc is not None
+    raise last_exc
 
 
 class OpenRouterRunner:
@@ -305,7 +319,9 @@ class OpenRouterRunner:
                 "content": (
                     "You are an enterprise analyst operating inside a role-scoped, cutoff-enforced workspace. "
                     "Inspect the files with list_files, read_file, or run_python, then call submit_answer with "
-                    "a strict JSON object matching the required schema and citing exact workspace record IDs."
+                    "a strict JSON object matching the required schema and citing exact workspace record IDs. "
+                    f"You have at most {self.max_turns} turns total; keep Python inspections concise and "
+                    "always call submit_answer before your turns run out."
                 ),
             },
             {"role": "user", "content": user_prompt},
@@ -442,6 +458,17 @@ class OpenRouterRunner:
 
             if submitted:
                 break
+
+            if turn == self.max_turns - 1:
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            "FINAL TURN WARNING: You have 1 turn remaining. "
+                            "You MUST call `submit_answer` now with your complete JSON answer."
+                        ),
+                    }
+                )
 
         elapsed = round(time.monotonic() - t0, 2)
         if prediction is not None:

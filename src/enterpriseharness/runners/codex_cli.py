@@ -556,7 +556,14 @@ def run_and_grade_one(
     grade["total_tool_calls"] = transcript["total_tool_calls"]
     grade["usage"] = transcript["usage"]
     grade["sandbox_dir"] = str(sandbox_dir)
-    grade["commands_preview"] = [c["command"] for c in transcript.get("tool_calls", [])[:10]]
+    grade["commands_preview"] = [
+        c.get("command") or f"{c.get('tool', 'tool')}({','.join(sorted((c.get('args') or {}).keys()))})"
+        for c in transcript.get("tool_calls", [])[:10]
+    ]
+    if "cost_usd" in transcript:
+        grade["cost_usd"] = transcript["cost_usd"]
+    if "error" in transcript:
+        grade["error"] = transcript["error"]
     (task_out_dir / "grade.json").write_text(json.dumps(grade, indent=2) + "\n", encoding="utf-8")
     return grade
 
