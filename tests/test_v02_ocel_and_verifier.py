@@ -78,15 +78,18 @@ def test_autoharness_verifier_catches_invariants_and_passes_clean(tmp_path: Path
     )
     kg = TemporalOCELGraph.build_from_sandbox(tmp_path, "2027-02-15")
 
-    # 1. Probability contradiction + fabricated citation
+    # 1. Probability contradiction + fabricated citation (using REAL schema fields!)
     bad_fulfil = verify_prediction(
         {
-            "predicted_complete_on_time": True,
-            "probability_complete_on_time": 0.85,
-            "expected_fill_rate_by_due": 0.60,
+            "task_id": "EC-0001",
+            "predicted_complete": True,
+            "completion_probability": 0.95,
+            "expected_fill_rate_at_due": 0.10,
+            "bottleneck_factors": [],
             "citations": ["FAKE-ID-999"],
+            "reasoning": "test",
         },
-        {"family": "t3_fulfilment_cohort", "as_of": "2027-02-15"},
+        {"family": "fulfilment_forecast", "as_of": "2027-02-15"},
         tmp_path,
         {},
         ocel_kg=kg,
@@ -95,15 +98,35 @@ def test_autoharness_verifier_catches_invariants_and_passes_clean(tmp_path: Path
     assert any("Citation provenance" in v for v in bad_fulfil.violations)
     assert any("Mathematical probability contradiction" in v for v in bad_fulfil.violations)
 
-    # 2. Approve + will_defer contradiction
+    # 1b. Invalid triage action (e.g. launch_rocket) must be rejected
+    bad_triage = verify_prediction(
+        {
+            "task_id": "EC-0002",
+            "action": "launch_rocket",
+            "blocking_flags": [],
+            "citations": ["Purchase Order/PUR-ORD-2027-00050"],
+            "reasoning": "test",
+        },
+        {"family": "policy_triage", "as_of": "2027-02-15"},
+        tmp_path,
+        {},
+        ocel_kg=kg,
+    )
+    assert bad_triage.passed is False
+    assert any("Invalid `action`" in v for v in bad_triage.violations)
+
+    # 2. Approve + will_be_deferred_on_next_review contradiction (REAL schema fields!)
     bad_rev = verify_prediction(
         {
-            "next_action": "approve",
-            "will_defer_at_next_review": True,
+            "task_id": "EC-0003",
+            "current_round": 2,
+            "next_decision_action": "approve",
+            "will_be_deferred_on_next_review": True,
             "next_review_date": "2027-02-17",
             "citations": ["Purchase Order/PUR-ORD-2027-00050"],
+            "reasoning": "test",
         },
-        {"family": "t3_next_review_loop", "as_of": "2027-02-15"},
+        {"family": "review_loop_dynamics", "as_of": "2027-02-15"},
         tmp_path,
         {},
         ocel_kg=kg,
@@ -114,12 +137,15 @@ def test_autoharness_verifier_catches_invariants_and_passes_clean(tmp_path: Path
     # 3. Clean prediction passes
     clean = verify_prediction(
         {
-            "next_action": "approve",
-            "will_defer_at_next_review": False,
+            "task_id": "EC-0003",
+            "current_round": 2,
+            "next_decision_action": "approve",
+            "will_be_deferred_on_next_review": False,
             "next_review_date": "2027-02-17",
             "citations": ["Purchase Order/PUR-ORD-2027-00050"],
+            "reasoning": "test",
         },
-        {"family": "t3_next_review_loop", "as_of": "2027-02-15"},
+        {"family": "review_loop_dynamics", "as_of": "2027-02-15"},
         tmp_path,
         {},
         ocel_kg=kg,
@@ -289,7 +315,10 @@ def test_general_harness_works_on_non_erp_stack_and_expanded_40_task_suite(tmp_p
     assert "SLK-99" in brief
     assert "billing/Invoice.jsonl" in brief
 
-    # Verify expanded 40-task Event-Clock Prospective Benchmark integrity (no t3 naming)
+    # Verify locked 25-task Event-Clock Prospective core integrity + key self-test
+    from enterpriseharness.grader import aggregate_results, grade_task
+    from enterpriseharness.runners.openrouter import OpenRouterRunner, _exec_tool
+
     bench_dir = Path(__file__).resolve().parents[1] / "benchmarks" / "event_clock_prospective"
     tasks = [
         json.loads(x) for x in (bench_dir / "tasks" / "tasks.jsonl").read_text().splitlines() if x.strip()
@@ -299,11 +328,156 @@ def test_general_harness_works_on_non_erp_stack_and_expanded_40_task_suite(tmp_p
         for x in (bench_dir / "tasks" / "answer_key.jsonl").read_text().splitlines()
         if x.strip()
     ]
-    assert len(tasks) == 40
-    assert len(keys) == 40
+    assert len(tasks) == 25
+    assert len(keys) == 25
     allowed_fams = {"policy_triage", "supply_accounting", "fulfilment_forecast", "review_loop_dynamics"}
+    gold_grades = []
     for t, k in zip(tasks, keys, strict=True):
         assert t["task_id"] == k["task_id"]
         assert t["task_id"].startswith("EC-")
         assert t["family"] in allowed_fams
         assert (bench_dir / "schemas" / f"{t['family']}.json").exists()
+        gt = k.get("expected") or k.get("ground_truth") or k
+        fam = t["family"]
+        if fam == "policy_triage":
+            gold = {
+                "task_id": t["task_id"],
+                "action": gt["recorded_action"],
+                "blocking_flags": [],
+                "citations": ["C1"],
+                "reasoning": "gold",
+            }
+        elif fam == "supply_accounting":
+            tgt = gt["reorder_target"]
+            gold = {
+                "task_id": t["task_id"],
+                "effective_supply": gt["effective_supply"],
+                "reorder_target": tgt,
+                "is_ambiguous": False,
+                "permitted_targets": [tgt],
+                "citations": ["C1"],
+                "reasoning": "gold",
+            }
+        elif fam == "fulfilment_forecast":
+            comp = bool(gt["completed_by_due_date"])
+            gold = {
+                "task_id": t["task_id"],
+                "completion_probability": 1.0 if comp else 0.0,
+                "expected_fill_rate_at_due": float(gt["actual_fill_rate_at_due"]),
+                "predicted_complete": comp,
+                "bottleneck_factors": [],
+                "citations": ["C1"],
+                "reasoning": "gold",
+            }
+        else:
+            gold = {
+                "task_id": t["task_id"],
+                "current_round": gt["current_round"],
+                "next_review_date": gt["next_review_date"],
+                "will_be_deferred_on_next_review": gt["will_be_deferred_on_next_review"],
+                "next_decision_action": gt["next_decision_action"],
+                "citations": ["C1"],
+                "reasoning": "gold",
+            }
+        g = grade_task(gold, k, sandbox_dir=None)
+        assert g["passed"] is True, f"Gold key self-test failed for {t['task_id']}: {g}"
+        gold_grades.append(g)
+
+    agg = aggregate_results(gold_grades)
+    assert agg["overall"]["overall_pass_rate"] == 1.0
+    assert "action_acc" in agg["by_family"]["policy_triage"]
+    assert "checkpoint_accuracy" in agg["by_family"]["review_loop_dynamics"]
+    assert "supply_acc" in agg["by_family"]["supply_accounting"]
+    assert "mean_brier" in agg["by_family"]["fulfilment_forecast"]
+
+    # Verify OpenRouterRunner blocks path traversal and runs verifier repair inside the shared loop
+    assert "ERROR" in _exec_tool("read_file", {"path": "../secret.txt"}, tmp_path)
+    assert "ERROR" in _exec_tool("run_python", {"code": "open('../answer_key.jsonl')"}, tmp_path)
+
+    turn_idx = {"n": 0}
+
+    def _mock_chat(payload: dict, api_key: str, timeout_s: int) -> dict:
+        turn_idx["n"] += 1
+        if turn_idx["n"] == 1:
+            bad_args = json.dumps(
+                {
+                    "task_id": "EC-TEST",
+                    "completion_probability": 0.95,
+                    "expected_fill_rate_at_due": 0.10,
+                    "predicted_complete": True,
+                    "bottleneck_factors": [],
+                    "citations": ["Ticket/ENG-404"],
+                    "reasoning": "first try",
+                }
+            )
+            return {
+                "provider": "MockProvider",
+                "usage": {"prompt_tokens": 100, "completion_tokens": 20, "cost": 0.001},
+                "choices": [
+                    {
+                        "message": {
+                            "role": "assistant",
+                            "tool_calls": [
+                                {
+                                    "id": "tc1",
+                                    "type": "function",
+                                    "function": {"name": "submit_answer", "arguments": bad_args},
+                                }
+                            ],
+                        }
+                    }
+                ],
+            }
+        good_args = json.dumps(
+            {
+                "task_id": "EC-TEST",
+                "completion_probability": 0.10,
+                "expected_fill_rate_at_due": 0.25,
+                "predicted_complete": False,
+                "bottleneck_factors": [],
+                "citations": ["Ticket/ENG-404"],
+                "reasoning": "repaired",
+            }
+        )
+        return {
+            "provider": "MockProvider",
+            "usage": {"prompt_tokens": 120, "completion_tokens": 20, "cost": 0.001},
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "tool_calls": [
+                            {
+                                "id": "tc2",
+                                "type": "function",
+                                "function": {"name": "submit_answer", "arguments": good_args},
+                            }
+                        ],
+                    }
+                }
+            ],
+        }
+
+    runner = OpenRouterRunner(
+        model="mock/model",
+        arm="harness_generic",
+        schemas_dir=bench_dir / "schemas",
+        api_key="sk-or-v1-test",
+        chat_fn=_mock_chat,
+    )
+    res = runner.solve(
+        tmp_path,
+        {
+            "task_id": "EC-TEST",
+            "family": "fulfilment_forecast",
+            "schema_name": "fulfilment_forecast",
+            "as_of": "2027-04-05",
+            "prompt": "Check ENG-404",
+        },
+        tmp_path / "out_or",
+    )
+    assert res["exit_code"] == 0
+    assert res["prediction"]["completion_probability"] == 0.10
+    assert len(res["tool_transcript"]["verifier_history"]) == 2
+    assert res["tool_transcript"]["verifier_history"][0]["passed"] is False
+    assert res["tool_transcript"]["verifier_history"][1]["passed"] is True

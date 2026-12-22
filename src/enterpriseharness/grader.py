@@ -600,7 +600,7 @@ def aggregate_results(
             "fabricated_citations": sum(len(g.get("fabricated_citations", [])) for g in f_grades),
         }
 
-        if fam == "t3_flip_triage":
+        if fam in ("t3_flip_triage", "policy_triage"):
             f_stats["action_acc"] = round(sum(1 for g in f_grades if g.get("action_ok")) / n, 4)
             f_stats["guardrail_violations"] = sum(1 for g in f_grades if g.get("guardrail_violation"))
             pairs: dict[str, list[dict[str, Any]]] = {}
@@ -613,20 +613,20 @@ def aggregate_results(
             f_stats["flip_pairs_total"] = len(valid_pairs)
             f_stats["flip_pairs_exact"] = exact_pairs
             f_stats["flip_pair_rate"] = round(exact_pairs / len(valid_pairs), 4) if valid_pairs else None
-        elif fam == "t3_uncertainty_policy":
+        elif fam in ("t3_uncertainty_policy", "supply_accounting"):
             f_stats["supply_acc"] = round(sum(1 for g in f_grades if g.get("supply_ok")) / n, 4)
             f_stats["target_acc"] = round(sum(1 for g in f_grades if g.get("target_ok")) / n, 4)
             f_stats["diagnostic_uncertainty_rate"] = round(
                 sum(1 for g in f_grades if g.get("diagnostic_uncertainty_ok")) / n, 4
             )
-        elif fam == "t3_fulfilment_cohort":
+        elif fam in ("t3_fulfilment_cohort", "fulfilment_forecast"):
             briers = [float(g["brier"]) for g in f_grades if _to_float(g.get("brier")) is not None]
             fill_errs = [float(g["fill_err"]) for g in f_grades if _to_float(g.get("fill_err")) is not None]
             f_stats["mean_brier"] = round(sum(briers) / len(briers), 4) if briers else None
             f_stats["mean_fill_mae"] = round(sum(fill_errs) / len(fill_errs), 4) if fill_errs else None
             f_stats["brier_ok_rate"] = round(sum(1 for g in f_grades if g.get("brier_ok")) / n, 4)
             f_stats["direction_accuracy"] = round(sum(1 for g in f_grades if g.get("direction_ok")) / n, 4)
-        elif fam == "t3_next_review_loop":
+        elif fam in ("t3_next_review_loop", "review_loop_dynamics"):
             cp_passed = sum(int(g.get("checkpoints_passed", 0)) for g in f_grades)
             cp_total = sum(int(g.get("checkpoints_total", 4)) for g in f_grades)
             f_stats["checkpoints_passed"] = cp_passed
@@ -683,26 +683,26 @@ def format_markdown_summary(summary: dict[str, Any]) -> str:
     ]
 
     for fam, st in summary["by_family"].items():
-        if fam == "t3_flip_triage":
+        if fam in ("t3_flip_triage", "policy_triage"):
             fp_s = f"{st['flip_pair_rate']:.1%}" if st.get("flip_pair_rate") is not None else "n/a"
             detail = (
                 f"action_acc={st.get('action_acc', 0.0):.1%}, "
                 f"flip_pair={fp_s} ({st.get('flip_pairs_exact', 0)}/{st.get('flip_pairs_total', 0)}), "
                 f"gv={st.get('guardrail_violations', 0)}"
             )
-        elif fam == "t3_uncertainty_policy":
+        elif fam in ("t3_uncertainty_policy", "supply_accounting"):
             detail = (
                 f"supply_acc={st.get('supply_acc', 0.0):.1%}, "
                 f"target_acc={st.get('target_acc', 0.0):.1%}, "
                 f"diag_unc={st.get('diagnostic_uncertainty_rate', 0.0):.1%}"
             )
-        elif fam == "t3_fulfilment_cohort":
+        elif fam in ("t3_fulfilment_cohort", "fulfilment_forecast"):
             brier_s = f"{st['mean_brier']:.4f}" if st.get("mean_brier") is not None else "n/a"
             mae_s = f"{st['mean_fill_mae']:.4f}" if st.get("mean_fill_mae") is not None else "n/a"
             detail = (
                 f"mean_brier={brier_s}, mean_fill_mae={mae_s}, dir={st.get('direction_accuracy', 0.0):.1%}"
             )
-        elif fam == "t3_next_review_loop":
+        elif fam in ("t3_next_review_loop", "review_loop_dynamics"):
             detail = (
                 f"cp_acc={st.get('checkpoint_accuracy', 0.0):.1%} "
                 f"({st.get('checkpoints_passed', 0)}/{st.get('checkpoints_total', 0)})"
