@@ -1,0 +1,242 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" width="1120" height="760" role="img" aria-label="EnterpriseHarness System Architecture">
+  <defs>
+    <style>
+      .bg { fill: #0d1117; }
+      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #f0f6fc; }
+      .subtitle { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 12.5px; fill: #8b949e; }
+      .layer-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; fill: #79c0ff; }
+      .layer-label-purple { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; fill: #d2a8ff; }
+      .layer-label-green { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; fill: #7ee787; }
+      .layer-label-amber { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; fill: #ffa657; }
+      .box-title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #f0f6fc; }
+      .box-mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; fill: #79c0ff; }
+      .box-mono-green { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; fill: #7ee787; }
+      .box-mono-purple { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; fill: #d2a8ff; }
+      .box-mono-amber { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11px; fill: #ffa657; }
+      .box-text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11.5px; fill: #c9d1d9; }
+      .box-muted { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 10.5px; fill: #8b949e; }
+      .badge-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 600; fill: #0d1117; }
+      .badge-text-light { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; font-weight: 600; fill: #f0f6fc; }
+      .container { fill: #161b22; stroke: #30363d; stroke-width: 1.2; rx: 10; }
+      .container-dashed { fill: #161b22; stroke: #8957e5; stroke-width: 1.5; stroke-dasharray: 6 4; rx: 10; }
+      .card { fill: #1c2128; stroke: #3b434b; stroke-width: 1; rx: 7; }
+      .card-blue { fill: #13233a; stroke: #388bfd; stroke-width: 1.2; rx: 7; }
+      .card-green { fill: #12261e; stroke: #3fb950; stroke-width: 1.2; rx: 7; }
+      .card-purple { fill: #211734; stroke: #a371f7; stroke-width: 1.2; stroke-dasharray: 5 3; rx: 7; }
+      .card-amber { fill: #2b1d0e; stroke: #d29922; stroke-width: 1.2; rx: 7; }
+      .pill { fill: #21262d; stroke: #30363d; stroke-width: 1; rx: 4; }
+      .arrow { stroke: #8b949e; stroke-width: 1.8; fill: none; marker-end: url(#arrowhead); }
+      .arrow-blue { stroke: #58a6ff; stroke-width: 2; fill: none; marker-end: url(#arrowhead-blue); }
+      .arrow-purple { stroke: #a371f7; stroke-width: 1.8; stroke-dasharray: 5 3; fill: none; marker-end: url(#arrowhead-purple); }
+      .arrow-green { stroke: #3fb950; stroke-width: 2; fill: none; marker-end: url(#arrowhead-green); }
+      .arrow-label { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; fill: #8b949e; }
+    </style>
+
+    <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#8b949e" />
+    </marker>
+    <marker id="arrowhead-blue" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#58a6ff" />
+    </marker>
+    <marker id="arrowhead-purple" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#a371f7" />
+    </marker>
+    <marker id="arrowhead-green" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#3fb950" />
+    </marker>
+  </defs>
+
+  <!-- Canvas Background -->
+  <rect class="bg" x="0" y="0" width="1120" height="760" rx="12" />
+
+  <!-- Header -->
+  <text class="title" x="32" y="42">EnterpriseHarness — System Architecture</text>
+  <text class="subtitle" x="32" y="64">Event-Clock World Model (v0.1 implemented) + AutoHarness / Harness² Recursive Verification &amp; Evolution (v0.2 planned)</text>
+
+  <!-- Legend -->
+  <rect x="755" y="24" width="14" height="14" rx="3" fill="#13233a" stroke="#388bfd" stroke-width="1.2" />
+  <text class="box-muted" x="776" y="35">Implemented (v0.1)</text>
+  <rect x="895" y="24" width="14" height="14" rx="3" fill="#211734" stroke="#a371f7" stroke-width="1.2" stroke-dasharray="4 2" />
+  <text class="box-muted" x="916" y="35">Planned (v0.2 AutoHarness / Harness²)</text>
+
+  <!-- =================================================================== -->
+  <!-- LAYER 1: ENTERPRISE OBSERVABLE SANDBOX                              -->
+  <!-- =================================================================== -->
+  <rect class="container" x="28" y="84" width="1064" height="122" />
+  <text class="layer-label" x="46" y="106">1. Cutoff-Enforced, Role-Scoped Enterprise Sandbox (sandbox.py)</text>
+
+  <!-- 9 Enterprise Apps Box -->
+  <rect class="card" x="46" y="118" width="388" height="74" />
+  <text class="box-title" x="60" y="138">9 Real Enterprise Applications (Observable Lake)</text>
+  <rect class="pill" x="60" y="148" width="44" height="18" /><text class="box-muted" x="70" y="161">ERP</text>
+  <rect class="pill" x="109" y="148" width="44" height="18" /><text class="box-muted" x="119" y="161">MES</text>
+  <rect class="pill" x="158" y="148" width="46" height="18" /><text class="box-muted" x="167" y="161">QMS</text>
+  <rect class="pill" x="209" y="148" width="44" height="18" /><text class="box-muted" x="219" y="161">PLM</text>
+  <rect class="pill" x="258" y="148" width="46" height="18" /><text class="box-muted" x="268" y="161">Mail</text>
+  <rect class="pill" x="309" y="148" width="54" height="18" /><text class="box-muted" x="319" y="161">Matrix</text>
+  <rect class="pill" x="368" y="148" width="56" height="18" /><text class="box-muted" x="374" y="161">Gitea</text>
+  <text class="box-muted" x="60" y="182">+ Calendar, Directory · 43 uniform entity JSONLs · Delta version history</text>
+
+  <!-- Arrow 1a -> 1b -->
+  <path class="arrow-blue" d="M 434 155 L 468 155" />
+
+  <!-- ObservableLakeView Exporter -->
+  <rect class="card-blue" x="470" y="118" width="305" height="74" />
+  <text class="box-title" x="484" y="138">ObservableLakeView + Role ACLs</text>
+  <text class="box-mono" x="484" y="155">export_sandbox(cutoff_date, role)</text>
+  <text class="box-text" x="484" y="173">• Strict business_date &lt;= cutoff_date</text>
+  <text class="box-text" x="484" y="186">• 0-byte stubs for invisible tables (no path leaks)</text>
+
+  <!-- Arrow 1b -> 1c -->
+  <path class="arrow-blue" d="M 775 155 L 809 155" />
+
+  <!-- Leak & Provenance Guard -->
+  <rect class="card" x="811" y="118" width="263" height="74" />
+  <text class="box-title" x="825" y="138">Hygiene &amp; Anti-Leak Audits</text>
+  <text class="box-mono" x="825" y="155">leak_audit() · verify_citations()</text>
+  <text class="box-text" x="825" y="173">• Opaque shuffled IDs (T3-XXXX)</text>
+  <text class="box-text" x="825" y="186">• Zero future rows &amp; 0-tolerance ID check</text>
+
+  <!-- Down arrows from Layer 1 to Layer 2 -->
+  <path class="arrow-blue" d="M 240 206 L 240 238" />
+  <text class="arrow-label" x="248" y="226">JSONLs &lt;= t</text>
+  <path class="arrow" d="M 622 206 L 622 440" />
+  <text class="arrow-label" x="630" y="226">Direct workspace (bash/python)</text>
+
+  <!-- =================================================================== -->
+  <!-- LAYER 2: EVENT-CLOCK WORLD MODEL (v0.1 IMPLEMENTED)                 -->
+  <!-- =================================================================== -->
+  <rect class="container" x="28" y="240" width="570" height="172" />
+  <text class="layer-label" x="46" y="262">2. Event-Clock World Model Induction (v0.1 Implemented)</text>
+
+  <!-- replay.py -->
+  <rect class="card-blue" x="46" y="274" width="206" height="122" />
+  <text class="box-title" x="58" y="294">Event-Clock Replay</text>
+  <text class="box-mono" x="58" y="310">replay.analyze_sandbox()</text>
+  <text class="box-text" x="58" y="330">• Decision norms (Mail/ToDo)</text>
+  <text class="box-text" x="58" y="346">• Deferred/rejected Draft POs</text>
+  <text class="box-text" x="58" y="362">• Released vs Quarantine SLE</text>
+  <text class="box-text" x="58" y="378">• 14d burn &amp; FIFO SO queue</text>
+
+  <!-- Arrow replay -> KnowledgeStore -->
+  <path class="arrow-blue" d="M 252 335 L 278 335" />
+
+  <!-- knowledge_store.py -->
+  <rect class="card-blue" x="280" y="274" width="148" height="122" />
+  <text class="box-title" x="292" y="294">KnowledgeStore</text>
+  <text class="box-mono" x="292" y="310">knowledge_store.py</text>
+  <text class="box-text" x="292" y="330">• Versioned</text>
+  <text class="box-text" x="292" y="345">  LearnedRules</text>
+  <text class="box-text" x="292" y="362">• Expert</text>
+  <text class="box-text" x="292" y="377">  CorrectionCards</text>
+
+  <!-- Arrow KnowledgeStore -> harness.py -->
+  <path class="arrow-blue" d="M 428 335 L 452 335" />
+
+  <!-- harness.py brief builder -->
+  <rect class="card-blue" x="454" y="274" width="128" height="122" />
+  <text class="box-title" x="465" y="294">Brief Builder</text>
+  <text class="box-mono" x="465" y="310">harness.py</text>
+  <text class="box-text" x="465" y="330">• Focus entity</text>
+  <text class="box-text" x="465" y="345">  extraction</text>
+  <text class="box-text" x="465" y="362">• &lt;= 4 KB cited</text>
+  <text class="box-text" x="465" y="377">  context brief</text>
+
+  <!-- =================================================================== -->
+  <!-- LAYER 2 RIGHT: HARNESS² + AUTOHARNESS LOOP (v0.2 PLANNED)           -->
+  <!-- =================================================================== -->
+  <rect class="container-dashed" x="646" y="240" width="446" height="172" />
+  <text class="layer-label-purple" x="664" y="262">2b. Recursive Harness Evolution (v0.2 Roadmap)</text>
+
+  <!-- AutoHarness Code Verifier -->
+  <rect class="card-purple" x="664" y="274" width="198" height="122" />
+  <text class="box-title" x="676" y="294">AutoHarness Verifier</text>
+  <text class="box-mono-purple" x="676" y="310">DeepMind Code-Synthesis</text>
+  <text class="box-text" x="676" y="330">• Synthesizes executable</text>
+  <text class="box-text" x="676" y="345">  invariant checks (Python)</text>
+  <text class="box-text" x="676" y="362">• Rejects illegal actions /</text>
+  <text class="box-text" x="676" y="377">  bad IDs &amp; triggers retry</text>
+
+  <!-- Harness² Propose-Probe-Compose -->
+  <rect class="card-purple" x="878" y="274" width="198" height="122" />
+  <text class="box-title" x="890" y="294">Harness² Meta-Loop</text>
+  <text class="box-mono-purple" x="890" y="310">Propose → Probe → Compose</text>
+  <text class="box-text" x="890" y="330">• Contrastive trace critique</text>
+  <text class="box-text" x="890" y="345">  without answer-key leaks</text>
+  <text class="box-text" x="890" y="362">• Evolves prompts, tools &amp;</text>
+  <text class="box-text" x="890" y="377">  continual rule library</text>
+
+  <!-- Arrow from Layer 2 brief -> Layer 3 Execution -->
+  <path class="arrow-blue" d="M 518 412 L 518 440" />
+  <text class="arrow-label" x="412" y="431">Augmented prompt</text>
+
+  <!-- Bidirectional arrows between Execution and AutoHarness / Harness² -->
+  <path class="arrow-purple" d="M 763 440 L 763 412" />
+  <path class="arrow-purple" d="M 977 412 L 977 440" />
+  <text class="arrow-label" x="772" y="431">Verify &amp; retry</text>
+  <text class="arrow-label" x="985" y="431">Evolved skills</text>
+
+  <!-- =================================================================== -->
+  <!-- LAYER 3: CONTROLLED MODEL EXECUTION (SAME LOCKED LLM)               -->
+  <!-- =================================================================== -->
+  <rect class="container" x="28" y="442" width="1064" height="122" />
+  <text class="layer-label-green" x="46" y="464">3. Controlled Head-to-Head Execution Layer (runners/base.py · codex_cli.py · harness_codex.py)</text>
+
+  <!-- Stock Baseline Arm -->
+  <rect class="card" x="46" y="476" width="318" height="74" />
+  <text class="box-title" x="60" y="496">Baseline Arm: Stock Codex CLI</text>
+  <text class="box-mono" x="60" y="512">CodexRunner(model="gpt-6.3-astra")</text>
+  <text class="box-text" x="60" y="530">• Opaque prompt + workspace bash/Python</text>
+  <text class="box-text" x="60" y="544">• Strict JSON schema (--output-schema)</text>
+
+  <!-- VS badge -->
+  <rect x="378" y="502" width="32" height="22" rx="11" fill="#30363d" />
+  <text class="badge-text-light" x="387" y="517">vs</text>
+
+  <!-- Harness Arm -->
+  <rect class="card-green" x="424" y="476" width="336" height="74" />
+  <text class="box-title" x="438" y="496">Candidate Arm: EnterpriseHarness</text>
+  <text class="box-mono-green" x="438" y="512">HarnessCodexRunner(model="gpt-6.3-astra")</text>
+  <text class="box-text" x="438" y="530">• Exact same LLM, schema &amp; sandbox tools</text>
+  <text class="box-text" x="438" y="544">• + World-Model Brief (v0.1) / Verifier (v0.2)</text>
+
+  <!-- Arrow to Trace Artifacts -->
+  <path class="arrow-green" d="M 760 513 L 796 513" />
+
+  <!-- Trace Artifacts -->
+  <rect class="card" x="798" y="476" width="276" height="74" />
+  <text class="box-title" x="812" y="496">Immutable Run Artifacts</text>
+  <text class="box-mono" x="812" y="512">prediction.json · tool_transcript.json</text>
+  <text class="box-text" x="812" y="530">• event_clock_brief.txt · world_model.json</text>
+  <text class="box-text" x="812" y="544">• Full shell command &amp; latency telemetry</text>
+
+  <!-- Down arrow from Layer 3 to Layer 4 -->
+  <path class="arrow-green" d="M 560 564 L 560 596" />
+  <text class="arrow-label" x="570" y="584">Structured predictions + citations</text>
+
+  <!-- =================================================================== -->
+  <!-- LAYER 4: DETERMINISTIC TYPE-3 EVALUATION                            -->
+  <!-- =================================================================== -->
+  <rect class="container" x="28" y="598" width="1064" height="136" />
+  <text class="layer-label-amber" x="46" y="620">4. Deterministic Type-3 Prospective Evaluation (grader.py · 25 Audited Clean Tasks)</text>
+
+  <!-- 4 Task Families -->
+  <rect class="card-amber" x="46" y="632" width="548" height="88" />
+  <text class="box-title" x="60" y="652">Four Prospective Event-Clock Task Families (t → t+1 before t+1 exists)</text>
+  <text class="box-mono-amber" x="60" y="672">t3_flip_triage (7)</text>
+  <text class="box-text" x="195" y="672">Decision-policy norms &amp; flip pairs</text>
+  <text class="box-mono-amber" x="60" y="689">t3_uncertainty_policy (7)</text>
+  <text class="box-text" x="235" y="689">Competing supply &amp; reorder targets</text>
+  <text class="box-mono-amber" x="60" y="706">t3_fulfilment_cohort (6) · t3_next_review_loop (5)</text>
+  <text class="box-text" x="392" y="706">Brier / fill MAE &amp; review loops</text>
+
+  <!-- Arrow Families -> Scorecard -->
+  <path class="arrow" d="M 594 676 L 628 676" />
+
+  <!-- Plain Research Metrics -->
+  <rect class="card" x="630" y="632" width="444" height="88" />
+  <text class="box-title" x="644" y="652">Plain Research Metrics (No Gate Bloat)</text>
+  <text class="box-text" x="644" y="672">• Overall Pass Rate &amp; Mean Score (Run #1 dev: 80.0% → 84.0%, 0.883 → 0.945)</text>
+  <text class="box-text" x="644" y="689">• Cohort Brier Score &amp; Fill-Rate MAE · Checkpoint Accuracy</text>
+  <text class="box-text" x="644" y="706">• Workspace Citation Provenance (100%, 0 fabricated) · Cmds &amp; Latency</text>
+</svg>

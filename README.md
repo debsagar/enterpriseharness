@@ -42,25 +42,11 @@ Saved scorecards:
 
 ---
 
-## How `EnterpriseHarness` Works
+## Architecture
 
-```text
-Role-Scoped Sandbox (<= cutoff_date, 43 uniform JSONLs)
-   │
-   ▼
-replay.analyze_sandbox()          # Company-agnostic Event-Clock induction:
-   │                              #  - review cadence & deferral cap from Mail/ToDos
-   │                              #  - flag -> action precedent frequencies
-   │                              #  - deferred/rejected Draft PO exclusion
-   │                              #  - released vs. quarantine stock & 14d burn rate
-   │                              #  - 2-day forward stock projection & FIFO SO queue
-   ▼
-KnowledgeStore (+ 1-Corrections)  # Versioned learned rules & expert CorrectionCards
-   │
-   ▼
-EnterpriseHarness.solve()         # Injects targeted ~2-4 KB Event-Clock brief into
-                                  # the EXACT SAME underlying model (e.g. gpt-6.3-astra)
-```
+![EnterpriseHarness Architecture](docs/architecture.svg)
+
+See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the layer-by-layer breakdown and the explicit boundary between `v0.1` (Event-Clock World-Model Brief) and `v0.2` (AutoHarness executable verifiers + Harness² recursive evolution).
 
 ---
 
@@ -68,6 +54,9 @@ EnterpriseHarness.solve()         # Injects targeted ~2-4 KB Event-Clock brief i
 
 ```text
 ├── BENCHMARK_SPEC.md                  # Locked Type-3 Prospective specification & hygiene rules
+├── docs/
+│   ├── ARCHITECTURE.md                # Layer-by-layer architecture & v0.1 vs v0.2 roadmap
+│   └── architecture.svg               # High-resolution vector system diagram
 ├── pyproject.toml                     # Installable package config (Python >= 3.11)
 ├── src/enterpriseharness/
 │   ├── contracts.py                   # TaskPacket, AnswerKey, RunResult, GradeResult, CorrectionCard
