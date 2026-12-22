@@ -1,33 +1,30 @@
-# EnterpriseHarness — Empirical Literature Survey
+# EnterpriseHarness — Empirical Literature Survey & SOTA Map
 
-## 1. Empirical Harness & Benchmark Comparison
+## 1. Published SOTA Comparison (Enterprise Agents & World Models)
 
-| System | Benchmark | Metric | Published Baseline | Published Harness Score | Key Mechanism |
-|---|---|---|---|---|---|
-| **Harness²** (Google Cloud AI Research, `arXiv:2610.14224`) | WorkBuddy-Bench (Code / Web / Office) | Macro-avg score | `64.2` (GLM-5 / OpenCode)<br>`72.4` (Gemini 3.5 Flash / OpenCode) | **`75.7`** (+11.5)<br>**`77.5`** (+5.1) | Single-step ($k=1$) recursive harness self-improvement without weight updates |
-| **Harness²** (`arXiv:2610.14224`) | JobBench | Weighted rubric score | `31.5` (Gemini 3.5 Flash / OpenCode)<br>`20.6` (GLM-5 / OpenCode) | **`36.0`** (+4.5)<br>**`24.2`** (+3.6) | Recursive harness edits (Propose–Probe–Compose) |
-| **Harness²** (`arXiv:2610.14224`) | LAB (Harvey Legal Agent Benchmark) | Partial per-criterion pass rate | `59.6%` (GLM-5 / OpenCode)<br>`71.6%` (Gemini 3.5 Flash / Codex) | **`71.4%`** (+11.8 pp)<br>**`75.6%`** (+4.0 pp) | Task-level recursive harness refinement |
-| **AutoHarness** (Google DeepMind, `arXiv:2603.03329`) | TextArena (145 1P/2P games; 16 1P reward suite) | Legal action rate / Avg reward | 78% of Gemini-2.5-Flash Kaggle Chess losses from illegal moves; unharnessed Gemini-2.5-Pro & GPT-5.2-High | **`100%` legal action rate** across 145 games; code-policy **beats Gemini-2.5-Pro & GPT-5.2-High** avg reward on 16 1P games | Environment-feedback synthesis of executable code verifier / code-as-policy |
-| **Zep / Graphiti** (`arXiv:2501.13956`) | DMR (Deep Memory Retrieval) | Accuracy | `93.4%` (MemGPT) | **`94.8%`** (+1.4 pp) | Bi-temporal knowledge graph (valid time + system time) |
-| **Zep / Graphiti** (`arXiv:2501.13956`) | LongMemEval-s | Accuracy (p50 latency / ctx tokens) | `60.2%` (`gpt-4o` full-ctx, 28.9s, ~115k tok)<br>`55.4%` (`gpt-4o-mini` full-ctx, 31.3s, ~115k tok) | **`71.2%`** (+11.0 pp; 2.58s, ~1.6k tok)<br>**`63.8%`** (+8.4 pp; 3.20s, ~1.6k tok) | Bi-temporal KG retrieval (up to +18.5% relative lift, ~90% latency reduction) |
-| **τ-bench** (Sierra / Princeton, `arXiv:2406.12045`) | τ-retail & τ-airline | pass^1 / pass^8 | `~60.4%` pass^1 (`gpt-4o`, Retail)<br>`~42.0%` pass^1 (`gpt-4o`, Airline)<br>`<25%` pass^8 (`gpt-4o`, Retail) | *Benchmark only* (<50% overall pass^1 for `gpt-4o`) | Multi-turn tool-agent-user eval with explicit policy & pass^k consistency |
-| **TheAgentCompany** (`arXiv:2412.14161`) | 175 corporate tasks (GitLab, Plane, RocketChat, OwnCloud) | Full pass rate / Partial progress | `24.0%` full / `34.4%` partial (Claude 3.5 Sonnet + OpenHands) | *Benchmark only* | Simulated software org with LLM NPCs & programmatic state evaluators |
-| **CRMArena** (`arXiv:2411.02305`) | Salesforce CRM workflows | Overall success rate | `<40%` (ReAct) / `<55%` (Function Calling) | *Benchmark only* | Single-silo CRM tool-use & database querying |
-| **CRMArena-Pro** (`arXiv:2505.18878`) | B2B/B2C CRM + CPQ + Confidentiality | Single-turn / Multi-turn success | `~58%` single-turn / `~35%` multi-turn (`35.1%` Gemini 2.5 Pro B2B; near-0% unprompted confidentiality) | *Benchmark only* | Persona-guided multi-turn CRM + role-based confidentiality probes |
-| **Era by Eon** (`arXiv:2609.30055`) | Multi-system hidden knowledge (Salesforce, Slack, Zendesk, Jira, Gong) | Pass rate | `<=25%` (4/6 base models); `75.0%` best of 12 frameworks; `1.2%` on doc-version tier | *Benchmark only* | Cross-system hidden-knowledge synthesis over frozen corporate estate |
-| **EnterpriseHarness** *(ours, direct OpenRouter)* | Event-Clock Prospective (25 audited core tasks, 9 apps) | Pass rate / Mean score | `8.0%` (`qwen3.6-35b`)<br>`76.0%` (`gpt-6.2-sol`)<br>`80.0%` (`gpt-6.3-astra`) | **`36.0%`** (+28.0 pp)<br>**`92.0%`** (+16.0 pp)<br>**`96.0%`** (+16.0 pp, -8.5% cost) | Schema-agnostic OCEL 2.0 Temporal KG + Event-Clock World Model + executable post-prediction verifier |
-
----
-
-## 2. Three-Regime Map (20 Verified References)
-
-1. **State Clock (*"What is true right now?"*)**: Spider 2.0 (`arXiv:2411.07763`), WorkArena (`arXiv:2403.07718`), CRMArena / CRMArena-Pro (`arXiv:2411.02305`, `arXiv:2505.18878`), τ-bench (`arXiv:2406.12045`), TheAgentCompany (`arXiv:2412.14161`), EnterpriseSim (`arXiv:2612.01881`), Beyond the All-in-One Agent (`arXiv:2605.08761`), Agent-C (`arXiv:2512.23738`), WoW-bench (`arXiv:2601.22130`).
-2. **Retrospective Event Clock (*"What happened in the past?"*)**: Era by Eon (`arXiv:2609.30055`), TGB 2.0 (`arXiv:2406.09639`), OCEL 2.0 (`ocel-standard.org`), Zep / Graphiti (`arXiv:2501.13956`).
-3. **Prospective Event Clock (*"What should we decide at $t$ before $t+1$ exists?"*)**: ForecastBench (`arXiv:2409.19839`), MIRAI (`arXiv:2407.01231`), FutureSim (`arXiv:2605.15188`), TemporalBench (`arXiv:2602.13272`), ERPBench (`arXiv:2609.04667`), EnterpriseBench (`arXiv:2609.37658`). None combine multi-app operational databases, role ACLs, implicit policy induction, and prospective decision-time cutoffs.
+| Benchmark / System | arXiv / Source | Clock Regime | Published SOTA / Baseline | Key Gap / What Fails |
+|---|---|---|---|---|
+| **CRMArena-Pro** (Salesforce AI) | `arXiv:2505.18878` (TMLR) | **State Clock** + RBAC | **~58%** single-turn (Gemini 2.5 Pro); **~35%** multi-turn; near-0% unprompted confidentiality | Multi-object B2B joins, policy/confidentiality compliance, multi-turn info gathering |
+| **World of Workflows (WoW)** | `arXiv:2601.22130` | **Prospective Event Clock** (1-step audit) & **Retrospective** (action) | **~28%** full action prediction (234 tasks, 6,000+ ServiceNow tables, 93 workflows) | "Dynamics blindness" — agents fail to predict cascading workflow side effects |
+| **Era by Eon** | `arXiv:2609.09853` / `2609.30055` | **Retrospective Event Clock** (multi-app) | **~89%** explicit rules → **~36%** hidden/implicit facts; **22–40%** guardrail breach rate | Reconciling contradictions across CRM, Slack, Zendesk, Gong; hidden knowledge |
+| **TheAgentCompany** | `arXiv:2412.14161` | **State Clock** + long-horizon execution | **~42.9%** full completion (TTE-MatrixAgent / frontier scaffolds, 175 tasks) | Multi-step corporate tool orchestration (GitLab, Plane, RocketChat, OwnCloud) |
+| **Spider 2.0-Lite** | `arXiv:2411.07763` | **State Clock** (warehouse SQL) | **~52.9%** (Interfaze-1 / specialized SQL reasoners) | Messy warehouse schemas, 100+ line SQL, dbt transformations |
+| **ERP-Bench (Anchor, Odoo 19)** | `arXiv:2605.26321` | **State Clock** + constrained planning | 300 CP-SAT-verified procurement & manufacturing tasks | Long-horizon ERP state mutations under hard margin/capacity constraints |
+| **ERPBench (Market Sim)** | `arXiv:2609.04667` | **Prospective** (6-round closed loop) | Strategic multi-round ERP simulation | Rewards business strategy more than learning implicit company rules |
+| **BPI Challenge 2019** | TU/e real enterprise log | **Prospective Event Clock** (when cut off) | Real Dutch multinational PO event log (251k cases, 1.6M events) | Single log (no email/roles); strong real-world external-validity check |
+| **AssetOpsBench** (IBM) | `arXiv:2506.xxxx` / Codabench | **State + Telemetry** (OT/IT) | Multi-agent blueprints (MetaAgent, AgentHive) over IoT + maintenance + ERP | Industrial predictive maintenance & work-order execution |
+| **Zep / Graphiti** | `arXiv:2501.13956` | **Retrospective Memory** | **71.2%** LongMemEval-S (`gpt-4o`, +11 pp); **94.8%** DMR | Bi-temporal chat memory; no SQL join discovery, ledgers, or process transitions |
+| **AutoHarness** (DeepMind) | `arXiv:2603.03329` | **Executable Verifier** | **100%** legal action rate across 145 TextArena games | Games/rules; not yet multi-app enterprise databases |
+| **Harness²** (Google Cloud) | `arXiv:2610.14224` | **Recursive Harness RSI** | **+4.0 to +11.8 pp** across WorkBuddy-Bench, JobBench, LAB | Office/legal tasks; no multi-app ERP/CRM Event Clock replay |
 
 ---
 
-## 3. Stage 2 External Benchmark Shortlist (Smallest Adapter Diff)
+## 2. What Makes a Top-Venue Reviewer Say "Strong Accept"
 
-1. **Era by Eon (`arXiv:2609.30055`)** — Multi-system corporate estate (Salesforce, Slack, Zendesk, Jira, Gong); maps directly to `ocel_kg.py` + `verifier.py` with zero live UI. Published baselines to beat: `75.0%` best framework (`<=25%` for 4/6 base models), `1.2%` on doc-version tier.
-2. **CRMArena-Pro (`arXiv:2505.18878`)** — Single-turn + confidentiality split; structured CRM tables + role confidentiality rules. Published baselines to beat: `~58%` single-turn average, near-0% unprompted confidentiality compliance.
+To stand out at NeurIPS / ICML / ICLR / KDD (and drive real enterprise adoption), a world-model paper must pass **five reviewer gates**:
+
+1. **Zero Benchmark-Specific Hardcoding:** One unmodified algorithm (`world_model.py` + `evolution.py`) runs across **both** synthetic multi-app enterprises (Norvale) and **independent external benchmarks** (CRMArena-Pro, BPI 2019, ERP-Bench / World of Workflows).
+2. **Symmetric Multi-Model Matrix:** Same exact arms (`Bare`, `WM 0-cards`, `WM + Auto-Evolved Cards`) evaluated across **multiple model families & sizes** (OpenAI Luna & Terra, Anthropic Haiku, Google Gemini Hydrogen) + coding-agent runtimes (Codex CLI, Claude Code) to prove the gain is model-agnostic and runtime-agnostic.
+3. **Clear State Clock vs. Event Clock Ablation:** Show empirically *where* a World Model helps (47-table cross-system joins, prospective Event Clock decisions, real-company PO transitions) vs. *where* it is unnecessary (2-table static SQL already saturated at 96% Bare).
+4. **Honest Evolution & Leakage Proof:** Pure `evolve(role, cutoff)` over true daily snapshots (`ObservableLakeView`), with shuffle-invariance, future-record-invariance, bi-temporal `learned_at <= cutoff`, and a sealed held-out seed/company test.
+5. **Counterfactual Intervention (`Engine.fork()`):** Demonstrate at least one controlled counterfactual policy test where static logs cannot answer the question, proving why `EnterpriseEngine` is needed alongside `EnterpriseHarness`.

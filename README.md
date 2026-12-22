@@ -29,6 +29,20 @@ One **unmodified** [`world_model.py`](src/enterpriseharness/world_model.py) (no 
 | **Diversified 84 (`ontology-bench`)** | 47-table `norvale_dev30` (57) + 2-table `bpi2019` (27) | Bare (SQLite) | 70/84 *(44/57 + 26/27)* | 83.33% | $0.130 |
 | | | **`MinimalWM v2` (0 cards)** | **70/84** *(**46/57** + 24/27)* | 83.33% | $0.175 |
 
+### Symmetric 4-Model Matrix (`MinimalWM v2` + Pure Auto-Evolved Rules, Zero Hand-Written Cards)
+
+Identical arms across four model families (`Bare` run last; `$15` matrix cap):
+
+| Benchmark | Model | Bare | `MinimalWM` (0 cards) | `MinimalWM` + Auto-Evolved | Notes |
+|---|---|---:|---:|---:|---|
+| **Norvale Type-3 (25)** | **Haiku 5.5** | 9/25 (36.0%) | 13/25 (52.0%) | **14/25 (56.0%)** | **+20 pp**, 23% cheaper (`$0.20` vs `$0.26`) |
+| | **Luna 6** | 15/25 (60.0%) | 14/25 (56.0%) | **15/25 (60.0%)** | LLM-mined rules (`rule_miner.py`) also `15/25` |
+| | **Terra 6.1** | 18/25 (72.0%) | 18/25 (72.0%) | **20/25 (80.0%)** | **+8 pp**, cheaper than Bare (`$1.19` vs `$1.27`) |
+| | **Hydrogen 4** | *cap* | *cap (8/8)* | **20/25 (80.0%)** | Reached `$15` matrix cap during `wm_0cards` |
+| **CRMArena-Pro B2B (44)** | **Haiku 5.5** | 24/44 (54.55%) | 23/44 (52.27%) | — | Published single-turn SOTA: ~58% |
+| | **Luna 6** | 25/44 (56.82%) | 25/44 (56.82%) | — | LLM-mined rules: `24/44 (54.55%)` |
+| | **Terra 6.1** | 28/44 (63.64%) | **28/44 (63.64%)** | — | Cheaper than Bare (`$0.607` vs `$0.633`) |
+
 ### High-Effort Subscription Ablations (Norvale Type-3, Pure Auto-Evolved Cards `v0.3`)
 
 Using [`evolution.py`](src/enterpriseharness/evolution.py) (`evolve_from_snapshots`, 100% automatically induced from true daily snapshots `<= cutoff`, zero hand-written cards):
