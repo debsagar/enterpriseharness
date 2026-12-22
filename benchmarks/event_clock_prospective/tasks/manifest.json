@@ -1,0 +1,15 @@
+{
+  "benchmark_name": "Event-Clock Prospective Benchmark",
+  "version": "2.0",
+  "total_tasks": 40,
+  "core_audited_tasks": 25,
+  "expanded_cross_department_tasks": 15,
+  "families": {
+    "supply_accounting": 7,
+    "review_loop_dynamics": 8,
+    "fulfilment_forecast": 7,
+    "policy_triage": 18
+  },
+  "clock_regime": "prospective_event_clock",
+  "description": "Evaluates LLM agents and enterprise harnesses standing at cutoff time t before t+1 exists, across ERP, MES, QMS, PLM, Mail, Matrix, Gitea, Calendar, and Directory."
+}

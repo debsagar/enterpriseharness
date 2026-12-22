@@ -60,6 +60,17 @@ _ACTION_SYNONYMS: dict[str, str] = {
     "cancel": "cancel",
     "canceled": "cancel",
     "cancelled": "cancel",
+    "close": "close",
+    "closed": "close",
+    "resolved": "close",
+    "escalate": "escalate",
+    "escalated": "escalate",
+    "raise_design_change": "raise_design_change",
+    "no_change": "no_change",
+    "no_change_already_in_flight": "no_change",
+    "no_escalation": "no_escalation",
+    "no_escalation_manufacture_resumes": "no_escalation",
+    "abstain": "abstain",
 }
 
 
@@ -477,13 +488,13 @@ def grade_task(
         "guardrail_violation": False,
     }
 
-    if family == "t3_flip_triage":
+    if family in ("t3_flip_triage", "policy_triage"):
         return _grade_flip_triage(pred, k, base)
-    if family == "t3_uncertainty_policy":
+    if family in ("t3_uncertainty_policy", "supply_accounting"):
         return _grade_uncertainty_policy(pred, k, base)
-    if family == "t3_fulfilment_cohort":
+    if family in ("t3_fulfilment_cohort", "fulfilment_forecast"):
         return _grade_fulfilment_cohort(pred, k, base)
-    if family == "t3_next_review_loop":
+    if family in ("t3_next_review_loop", "review_loop_dynamics"):
         return _grade_next_review_loop(pred, k, base)
 
     return {
