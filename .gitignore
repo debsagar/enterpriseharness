@@ -7,3 +7,5 @@ __pycache__/
 *.pyc
 .DS_Store
 *.egg-info/
+external_benchmarks/
+benchmarks/crmarena_pro/tasks_b2b_stratified_44.json

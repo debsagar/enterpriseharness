@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 _DOC_REF_RE = re.compile(r"\b([A-Z]{2,6}-[A-Z]{2,5}-\d{4}-\d+)\b")
+_SF_ID_RE = re.compile(r"\b([0-9a-zA-Z]{15}(?:[0-9a-zA-Z]{3})?)\b")
 
 _DATE_KEYS = (
     "business_date",
@@ -27,6 +28,11 @@ _DATE_KEYS = (
     "date",
     "effective_at",
     "creation",
+    "CreatedDate",
+    "MessageDate",
+    "ActivityDate",
+    "LastModifiedDate",
+    "SystemModstamp",
 )
 
 _REF_FIELDS: tuple[tuple[str, str], ...] = (
@@ -189,6 +195,27 @@ class TemporalOCELGraph:
                             seen_refs.add(pair)
                             refs.append(pair)
 
+                # Schema-agnostic foreign-key extraction for CRM/SaaS `*Id` fields (e.g. AccountId, WhatId, Lead__c)
+                for field_name, val in payload.items():
+                    if not isinstance(val, str):
+                        continue
+                    v = val.strip()
+                    if not v or v == native_id:
+                        continue
+                    is_fk = (
+                        field_name != "Id"
+                        and (field_name.endswith("Id") or field_name.endswith("__c"))
+                        and 15 <= len(v) <= 18
+                        and v.isalnum()
+                        and any(ch.isdigit() for ch in v)
+                    )
+                    if is_fk:
+                        qual = field_name.lower()
+                        pair = (v, qual)
+                        if pair not in seen_refs:
+                            seen_refs.add(pair)
+                            refs.append(pair)
+
                 for item_row in payload.get("items") or []:
                     if isinstance(item_row, dict):
                         ic = str(item_row.get("item_code") or "").strip()
@@ -197,7 +224,9 @@ class TemporalOCELGraph:
                             refs.append((ic, "line_item"))
 
                 text_blob = " ".join(
-                    str(payload.get(k) or "") for k in ("subject", "description", "body") if payload.get(k)
+                    str(payload.get(k) or "")
+                    for k in ("subject", "description", "body", "Subject", "Description", "TextBody", "Body")
+                    if payload.get(k)
                 )
                 for m in _DOC_REF_RE.findall(text_blob):
                     if m != native_id and (m, "mentions") not in seen_refs:
@@ -206,7 +235,16 @@ class TemporalOCELGraph:
 
                 ev_id = canonical_id
                 summary = str(
-                    payload.get("subject") or payload.get("description") or payload.get("status") or ""
+                    payload.get("subject")
+                    or payload.get("Subject")
+                    or payload.get("Title")
+                    or payload.get("Name")
+                    or payload.get("description")
+                    or payload.get("Description")
+                    or payload.get("status")
+                    or payload.get("Status")
+                    or payload.get("StageName")
+                    or ""
                 )[:140]
                 ev = OCELEvent(
                     event_id=ev_id,
@@ -278,11 +316,20 @@ class TemporalOCELGraph:
         if not text:
             return []
         found: list[str] = []
-        # Sort longest first so specific IDs match before short substrings
+        seen: set[str] = set()
+        # Fast exact token lookup for Salesforce 15/18-char IDs and doc IDs first
+        for token in _SF_ID_RE.findall(text):
+            if token in self.objects and token not in seen:
+                seen.add(token)
+                found.append(token)
+                if len(found) >= max_objects:
+                    return found
+        # Fall back to longest-first substring scan for non-alnum / short IDs
         for obj_id in sorted(self.objects.keys(), key=len, reverse=True):
-            if len(obj_id) < 3:
+            if len(obj_id) < 3 or obj_id in seen:
                 continue
             if obj_id in text:
+                seen.add(obj_id)
                 found.append(obj_id)
                 if len(found) >= max_objects:
                     break

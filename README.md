@@ -1,42 +1,59 @@
 # EnterpriseHarness
 
-## Abstract
+**Should we order more bottles tomorrow?** A buyer sees a shortage. The warehouse has just received a shipment. Quality control has yet to release it. All three records can be accurate, and the decision depends on when you ask.
 
-Enterprise agents fail along a specific boundary between two time regimes:
+EnterpriseHarness helps an AI agent reconstruct what a business knew at decision time. It connects orders, stock movements, approvals and messages, then checks the agent’s answer against the evidence it could see. We test whether that helps the **same model** make better decisions.
 
-- **State Clock** (*What is true right now?*): Static lookups and joins over the latest snapshot at time $t$ (e.g., recalls, open balances, role visibility). Frontier coding agents with bash/Python already solve this (~100%).
-- **Event Clock** (*How operational state evolves over time*):
-  - *Retrospective Event Clock* reconstructs overwritten past states from append-only logs (stock ledgers, emails, payment entries) — also ~100% solved on clean logs.
-  - *Prospective Event Clock* stands at decision time $t$ **before $t+1$ exists** under partial observability — inferring implicit operating rules, separating released vs. quarantined supply, projecting multi-round approval loops, and forecasting fulfilment risk across 9 independent apps (`ERP`, `MES`, `QMS`, `PLM`, `Mail`, `Matrix`, `Gitea`, `Calendar`, `Directory`).
+## Walk through one decision
 
-`EnterpriseHarness` is a general, schema-agnostic harness (`Agent = Model + Harness`) that builds an **OCEL 2.0 Temporal Knowledge Graph** and **Event-Clock World Model** over any role-scoped, cutoff-enforced enterprise workspace, paired with an executable post-prediction invariant verifier (`AutoHarness` pattern). See [`docs/LITERATURE_SURVEY.md`](docs/LITERATURE_SURVEY.md) for the empirical comparison against `Harness²`, `AutoHarness`, `Zep/Graphiti`, `τ-bench`, `TheAgentCompany`, `CRMArena-Pro`, and `Era by Eon`.
+At the end of February 12, Norvale’s supply manager is preparing for tomorrow’s review of order `PUR-ORD-2027-00058`. How much supply should count toward the replenishment target for `BOT400`?
 
-## Architecture
+| Evidence at the cutoff | What it means for the review |
+|---|---|
+| 264 bottles released by quality control | Available to use now |
+| 324 bottles on another order | Count toward the review, but cannot be used on the line yet |
+| 478 bottles in the current replenishment setting | The target to compare against |
 
-![EnterpriseHarness Architecture](docs/architecture.svg)
+The review counts **588 bottles**, 110 above target. Production can use **264**. Confusing those numbers could lead a buyer to place a duplicate order or a planner to promise stock the factory cannot use.
 
-## Scores
+There’s a second question. Can the manager tell which rule drove previous decisions? Two targets fit the earlier evidence. The agent gets credit for preserving that uncertainty. [Read the task](benchmarks/type3_prospective/tasks/tasks.jsonl#L1) or [inspect the grading rationale](benchmarks/type3_prospective/tasks/answer_key.jsonl#L1).
 
-### Evaluation Setup (Zero-Context Reference)
-- **Environment:** 73-day multi-application enterprise run across 9 real apps (43 entity tables, 10,321 records). Each task exports an isolated, role-scoped workspace strictly filtered to `business_date <= t` (role-hidden tables are 0-byte stubs; zero future records).
-- **Controlled Comparison:** Direct OpenRouter bare-LLM tool-calling loop (`bare`) vs. `EnterpriseHarness` (`harness`) using the **exact same locked model, tools, and budget**, plus Stock Codex CLI as an external coding-agent reference.
-- **Metrics:**
-  - **Pass Rate:** Share of tasks passing all family criteria (`policy_triage`, `review_loop_dynamics`, `supply_accounting`, `fulfilment_forecast`) with 0 fabricated citations.
-  - **Mean Score (0–1):** Continuous per-task score (partial credit on review checkpoints and Brier).
-  - **Citation Accuracy:** Share of cited IDs verified verbatim inside the role-scoped workspace `<= t`.
-  - **Cost / Task & Tool Calls:** Measured OpenRouter USD cost and workspace tool calls per task.
+## Does it help?
 
-### Head-to-Head Results (25 Audited Core Tasks, Direct OpenRouter API + Codex Reference)
+On the 25 Norvale decisions, Haiku went from **7 to 14 correct** and Luna from **11 to 14**. Results elsewhere were mixed. On LongMemEval-S, Luna answered eight fewer questions correctly with the harness.
 
-| Model | Harness / Arm | Pass Rate | Mean Score | Citation Accuracy | Cost / Task | Tool Calls |
-|---|---|---:|---:|---:|---:|---:|
-| `qwen/qwen3.6-35b-a3b` | Bare LLM (OpenRouter) | 8.0% (2/25) | 0.2000 | 44.0% | $0.0105 | 9.60 |
-| `qwen/qwen3.6-35b-a3b` | **`EnterpriseHarness`** | **36.0% (9/25)** (`+28.0 pp`) | **0.4573** | **56.0%** | $0.0138 | 10.24 |
-| `openai/gpt-6.2-sol` | Bare LLM (OpenRouter) | 76.0% (19/25) | 0.8683 | 100.0% | $0.0980 | 10.68 |
-| `openai/gpt-6.2-sol` | **`EnterpriseHarness`** | **92.0% (23/25)** (`+16.0 pp`) | **0.9685** | **100.0%** | $0.1017 | 10.36 |
-| `openai/gpt-6.3-astra` | Bare LLM (OpenRouter) | 80.0% (20/25) | 0.8988 | 100.0% | $0.2100 | 7.84 |
-| `openai/gpt-6.3-astra` | **`EnterpriseHarness`** | **96.0% (24/25)** (`+16.0 pp`) | **0.9743** | **100.0%** | **$0.1920** (`-8.5%`) | **6.76** |
-| `gpt-6.3-astra` *(ref)* | Stock Codex CLI | 80.0% (20/25) | 0.8832 | 100.0% | — | 6.12 |
-| `gpt-6.3-astra` *(ref)* | Codex CLI + `EnterpriseHarness` | 88.0% (22/25) | 0.9469 | 100.0% | — | 5.92 |
+First trial, December 22, 2026. Each row compares the same model and tasks. Bold marks the higher pass rate. Bare has the baseline tools or retrieval for that benchmark.
 
-**Headline result:** Mid-tier `gpt-6.2-sol` + `EnterpriseHarness` (**92.0%**, `$0.10/task`) beats frontier `gpt-6.3-astra` Bare (**80.0%**, `$0.21/task`) by **+12.0 pp at half the cost**, while frontier `gpt-6.3-astra` + `EnterpriseHarness` reaches **96.0% (24/25)** at lower cost and fewer tool calls than bare.
+| Benchmark | Model | Bare | EnterpriseHarness |
+|---|---|---:|---:|
+| Norvale (25) | Luna | 44% | **56%** |
+| | Haiku | 28% | **56%** |
+| CRMArena-Pro B2B (44) | Luna | **56.82%** | 52.27% |
+| | Haiku | 54.55% | **61.36%** |
+| LongMemEval-S (500) | Luna | **67.8%** | 66.2% |
+| | Haiku | 81.4% | **81.6%** |
+| τ-bench (165) | Luna | 53.94% | 53.94% |
+| | Haiku | 62.42% | **63.03%** |
+
+Cost matters. On τ-bench, Luna passed 89 tasks either way. The harness raised cost per task from $0.0027 to $0.0081. These are development results from benchmark-specific adapters. Four-trial reliability and full native-agent comparisons remain open.
+
+[Counts, model IDs and cost per task](benchmarks/phase1/first-trial.csv) · [Evaluation and retries](benchmarks/phase1/README.md) · [Earlier Norvale runs](benchmarks/type3_prospective/results/)
+
+## How it works
+
+1. **Set the cutoff.** [EnterpriseEngine](https://github.com/debsagar/enterpriseengine) generated 73 days of Norvale activity. Each task gives the agent a role and a dated workspace. The evaluator keeps the answer key separate.
+2. **Reconstruct the history.** The [temporal graph](src/enterpriseharness/ocel_kg.py) links events to the objects they affect. A receipt and a quality release are separate events even if both happen on the same day.
+3. **Check the decision.** The agent submits an answer with supporting records. The verifier can flag inconsistencies before grading. The grader scores the submitted decision against the task criteria.
+
+The research question is which parts transfer to other work. We [compare paired traces](benchmarks/phase1/HILL_CLIMB.md), find the first consequential difference and test one change at a time.
+
+## Run the offline tests
+
+With Python 3.11+ and uv, run these commands from the repository root. No model credentials are required.
+
+```sh
+uv sync --extra dev
+uv run pytest tests -q
+```
+
+[Architecture](docs/ARCHITECTURE.md) · [Norvale benchmark specification](BENCHMARK_SPEC.md) · [Research references](docs/LITERATURE_SURVEY.md)

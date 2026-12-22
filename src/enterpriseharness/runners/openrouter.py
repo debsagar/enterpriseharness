@@ -27,6 +27,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from enterpriseharness.harness import EnterpriseHarness
 from enterpriseharness.ocel_kg import TemporalOCELGraph
@@ -169,6 +170,14 @@ def _build_tools_spec(schema: dict[str, Any]) -> list[dict[str, Any]]:
             },
         },
     ]
+
+
+def prompt_cache_options(model: str) -> dict[str, Any]:
+    """One sticky route per conversation. Never reuse a generated answer."""
+    options: dict[str, Any] = {"session_id": uuid4().hex}
+    if model.removeprefix("~").startswith("anthropic/claude-"):
+        options["cache_control"] = {"type": "ephemeral"}
+    return options
 
 
 def _default_openrouter_call(payload: dict[str, Any], api_key: str, timeout_s: int) -> dict[str, Any]:
@@ -341,6 +350,7 @@ class OpenRouterRunner:
         repairs_used = 0
         max_repairs = 1 if self.arm in ("harness", "harness_generic") else 0
 
+        cache = prompt_cache_options(self.model)
         for turn in range(1, self.max_turns + 1):
             if (time.monotonic() - t0) >= self.timeout_s:
                 error_msg = f"timeout_after_{self.timeout_s}s"
@@ -354,6 +364,7 @@ class OpenRouterRunner:
                 break
 
             req_payload: dict[str, Any] = {
+                **cache,
                 "model": self.model,
                 "messages": messages,
                 "tools": tools,
