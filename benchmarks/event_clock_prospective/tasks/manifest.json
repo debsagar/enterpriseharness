@@ -1,15 +1,14 @@
 {
   "benchmark_name": "Event-Clock Prospective Benchmark",
-  "version": "2.0",
-  "total_tasks": 40,
-  "core_audited_tasks": 25,
-  "expanded_cross_department_tasks": 15,
+  "version": "2.1",
+  "total_tasks": 25,
+  "quarantined_unexported_backlog": 15,
   "families": {
     "supply_accounting": 7,
-    "review_loop_dynamics": 8,
-    "fulfilment_forecast": 7,
-    "policy_triage": 18
+    "review_loop_dynamics": 5,
+    "fulfilment_forecast": 6,
+    "policy_triage": 7
   },
   "clock_regime": "prospective_event_clock",
-  "description": "Evaluates LLM agents and enterprise harnesses standing at cutoff time t before t+1 exists, across ERP, MES, QMS, PLM, Mail, Matrix, Gitea, Calendar, and Directory."
+  "description": "25 audited, sandbox-backed Prospective Event-Clock tasks (EC-0001..EC-0025). 15 un-exported backlog candidates are quarantined in backlog_unexported.jsonl until exported and re-keyed."
 }

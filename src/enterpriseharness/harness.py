@@ -246,9 +246,14 @@ class EnterpriseHarness:
                 lines.append(f"- ({c.correction_id} v{c.version} | {c.scope}) {c.rule_text}{ev}")
             sections.append("\n".join(lines))
 
-        # 1b. General Schema-Agnostic OCEL 2.0 Temporal KG Brief (works for ANY app/schema: QMS, Gitea, CFO, SAP, Jira, etc.)
+        # 1b. General Schema-Agnostic OCEL 2.0 Temporal KG Brief:
+        # Only prepend when domain analyzers are disabled OR no ERP tables exist, so it never crowds out
+        # focal supply/timeline/decision-norm sections under tight character budgets.
         ocel_kg = world_model.get("_ocel_kg")
-        if isinstance(ocel_kg, TemporalOCELGraph):
+        has_domain_model = bool(world_model.get("decision_norms") or world_model.get("supply_snapshot"))
+        if isinstance(ocel_kg, TemporalOCELGraph) and (
+            not self.enable_domain_analyzers or not has_domain_model
+        ):
             generic_lines = ocel_kg.render_generic_brief(question)
             if generic_lines:
                 sections.append("\n".join(generic_lines))
