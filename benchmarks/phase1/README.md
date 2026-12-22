@@ -39,3 +39,9 @@ LongMemEval upstream revision 9e0b455f4ef0e2ab8f2e582289761153549043fc, S JSON S
 The runner requires explicit live mode and creates one exclusive directory per configuration, task and repetition under external_benchmarks/phase1/trials. It refuses duplicate launches. Check interrupted directories before retrying. The runner has no shared spend guard. Keep paid launches paused until a budget is approved and enforced.
 
 Follow the [harness improvement protocol](HILL_CLIMB.md) for trace review and every subsequent round.
+
+## CLI bridge validity
+
+The first CRM and Norvale CLI runs included responses claiming the external tools were unavailable. We withdrew both complete Codex cohorts and the entire partial Claude Code cohort, including successes. The API snapshot is unaffected. Keep withdrawn traces outside the dashboard input directories.
+
+For tasks with a submission tool, the CLI emits a named action and arguments. The benchmark executor runs the action and passes the observation back. Text-only replies are protocol errors on those tasks. Verify an actual read, follow-up and submission on a pilot before scaling. Memory questions require a text answer and τ-bench allows conversation. A CLI bridge result measures the restricted interface only.

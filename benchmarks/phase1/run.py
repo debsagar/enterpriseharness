@@ -15,7 +15,25 @@ from enterpriseharness.runners.openrouter import (
 )
 
 
+class BridgeError(ValueError):
+    """The CLI did not return a usable action for the external executor."""
+
+
 def cli_message(engine, model, messages, tools, timeout):
+    names = [tool["function"]["name"] for tool in tools]
+    dispatch = "submit_answer" in names
+    schema = {
+        "type": "object",
+        "properties": {"content": {"type": "string"}},
+        "additionalProperties": False,
+    }
+    if names:
+        schema["properties"].update(name={"type": "string", "enum": names}, arguments={"type": "object"})
+    if dispatch:
+        del schema["properties"]["content"]
+        schema["required"] = ["name", "arguments"]
+    elif not names:
+        schema["required"] = ["content"]
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "answer"
         if engine == "codex":
@@ -36,6 +54,14 @@ def cli_message(engine, model, messages, tools, timeout):
             ]
             for flag in ("shell_tool", "apps", "plugins", "memories", "multi_agent"):
                 cmd.extend(["--disable", flag])
+            if dispatch:
+                schema["properties"]["arguments"] = {
+                    "type": "string",
+                    "description": "JSON-encoded object of action arguments",
+                }
+                schema_path = Path(tmp) / "action.json"
+                schema_path.write_text(json.dumps(schema))
+                cmd.extend(["--output-schema", str(schema_path)])
             cmd.append("-")
         elif engine == "claude":
             cmd = [
@@ -50,17 +76,7 @@ def cli_message(engine, model, messages, tools, timeout):
                 "--output-format",
                 "json",
                 "--json-schema",
-                json.dumps(
-                    {
-                        "type": "object",
-                        "properties": {
-                            "content": {"type": "string"},
-                            "name": {"type": "string"},
-                            "arguments": {"type": "object"},
-                        },
-                        "additionalProperties": False,
-                    }
-                ),
+                json.dumps(schema),
                 "--setting-sources",
                 "",
             ]
@@ -70,21 +86,41 @@ def cli_message(engine, model, messages, tools, timeout):
             'Return just one JSON object: {"content":"reply"} or {"name":"tool","arguments":{...}}. Use only listed tools.\n'
             + json.dumps(dict(messages=messages, tools=tools))
         )
+        if dispatch or engine == "claude":
+            instructions = (
+                "You emit ONE JSON action for an external benchmark executor. "
+                "The executor, not your CLI, runs the named actions and returns observations in messages. "
+                "These actions are available by emitting JSON even though they are not installed locally. "
+                "Do not attempt local execution. Return the fields directly, never JSON inside content. "
+            )
+            if names:
+                instructions += 'Request an action with {"name":"action_name","arguments":{...}}. '
+            if dispatch:
+                if engine == "codex":
+                    instructions += "Encode the arguments object as a JSON string in the arguments field. "
+                instructions += "Finish only via submit_answer."
+            else:
+                instructions += 'For a direct reply return {"content":"plain text"}.'
+            prompt = instructions + "\n" + json.dumps(dict(messages=messages, actions=tools))
         result = subprocess.run(
             cmd, cwd=tmp, input=prompt, text=True, capture_output=True, timeout=timeout, check=True
         )
         if engine == "codex":
             obj = json.loads(out.read_text())
+            if dispatch and isinstance(obj, dict) and isinstance(obj.get("arguments"), str):
+                obj["arguments"] = json.loads(obj["arguments"])
         else:
             envelope = json.loads(result.stdout)
             obj = envelope.get("structured_output")
             if not isinstance(obj, dict):
-                raise ValueError("Claude Code did not return a structured action")
+                raise BridgeError("Claude Code did not return a structured action")
+        if not isinstance(obj, dict) or (dispatch and "name" not in obj):
+            raise BridgeError("Expected an external action")
         if "name" in obj:
             if obj["name"] not in {t["function"]["name"] for t in tools} or not isinstance(
-                obj["arguments"], dict
+                obj.get("arguments"), dict
             ):
-                raise ValueError("unknown tool or malformed arguments")
+                raise BridgeError("unknown tool or malformed arguments")
             return {
                 "role": "assistant",
                 "content": None,
@@ -96,12 +132,15 @@ def cli_message(engine, model, messages, tools, timeout):
                     }
                 ],
             }
+        if not isinstance(obj.get("content"), str):
+            raise BridgeError("Expected a plain text reply")
         return {"role": "assistant", "content": obj["content"]}
 
 
 class Client:
     def __init__(self, model, engine, log):
         self.model, self.engine, self.log = model, engine, log
+        self.bridge_error = None
         self.multi_turn = False
         self.cache = prompt_cache_options(model) if model and engine == "api" else {}
         self.cost = 0 if engine == "api" else None
@@ -111,9 +150,14 @@ class Client:
             response = _default_openrouter_call(payload, resolve_openrouter_api_key(), timeout)
             self.cost += float(response["usage"]["cost"])
         else:
-            message = cli_message(
-                self.engine, self.model, payload["messages"], payload.get("tools", []), timeout
-            )
+            try:
+                message = cli_message(
+                    self.engine, self.model, payload["messages"], payload.get("tools", []), timeout
+                )
+            except (ValueError, subprocess.SubprocessError) as exc:
+                # Some benchmark adapters catch provider errors and emit a failing grade.
+                self.bridge_error = exc
+                raise
             response = {"choices": [{"message": message}], "provider": self.engine}
         with self.log.open("a") as f:
             print(json.dumps({"engine": self.engine, "model": self.model, "response": response}), file=f)
@@ -171,6 +215,8 @@ def trial(root, b, index, arm, agent, aux, out, rep):
         result = run_and_grade_one(runner, task, keys[task["task_id"]], base / "sandboxes", out)
     else:
         raise ValueError(b)
+    if agent.bridge_error is not None:
+        raise BridgeError("CLI action failed before grading") from agent.bridge_error
     return result["passed"]
 
 

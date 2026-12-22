@@ -124,3 +124,45 @@ def test_dashboard_reliability():
     assert metrics(trials, 2) == [100, ""]
     trials[2] = dict.fromkeys(range(4), True)
     assert metrics(trials, 2) == [100, 50]
+
+
+@pytest.mark.parametrize("engine", ["codex", "claude"])
+def test_external_action_required(engine, monkeypatch):
+    def call(cmd, **kwargs):
+        assert "external benchmark executor" in kwargs["input"]
+        reply = {"content": "No local tools available"}
+        if engine == "codex":
+            run.Path(cmd[cmd.index("-o") + 1]).write_text(json.dumps(reply))
+        else:
+            schema = json.loads(cmd[cmd.index("--json-schema") + 1])
+            assert schema["required"] == ["name", "arguments"]
+            assert "content" not in schema["properties"]
+        return SimpleNamespace(stdout=json.dumps({"structured_output": reply}))
+
+    monkeypatch.setattr(run.subprocess, "run", call)
+    with pytest.raises(run.BridgeError):
+        run.cli_message(engine, "test", [], [{"function": {"name": "submit_answer"}}], 1)
+
+
+def test_bridge_error_survives_adapter_catch(tmp_path, monkeypatch):
+    def broken(*args):
+        raise run.BridgeError("missing action")
+
+    monkeypatch.setattr(run, "cli_message", broken)
+    agent = run.Client("test", "claude", tmp_path / "agent.jsonl")
+    with pytest.raises(run.BridgeError):
+        agent.chat({"messages": []}, None, 1)
+    assert isinstance(agent.bridge_error, run.BridgeError)
+
+
+def test_codex_external_schema(tmp_path, monkeypatch):
+    def call(cmd, **kwargs):
+        schema = json.loads(run.Path(cmd[cmd.index("--output-schema") + 1]).read_text())
+        assert schema["properties"]["arguments"]["type"] == "string"
+        run.Path(cmd[cmd.index("-o") + 1]).write_text(
+            json.dumps({"name": "submit_answer", "arguments": json.dumps({"answers": ["A"]})})
+        )
+
+    monkeypatch.setattr(run.subprocess, "run", call)
+    msg = run.cli_message("codex", "test", [], [{"function": {"name": "submit_answer"}}], 1)
+    assert json.loads(msg["tool_calls"][0]["function"]["arguments"]) == {"answers": ["A"]}
