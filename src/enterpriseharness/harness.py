@@ -1,9 +1,12 @@
-"""EnterpriseHarness: Event-Clock World Model wrapper around stock Codex CLI.
+"""EnterpriseHarness v0.2: OCEL 2.0 Temporal KG + Event-Clock World Model + AutoHarness Verifier.
 
 Reads ONLY each task's role-scoped observable sandbox (records <= cutoff_date),
-induces a compact, evidence-cited Event-Clock World Model into a KnowledgeStore,
-and prepends a targeted ~2-4 KB operational brief to the exact same opaque task
-prompt before invoking the exact same underlying LLM (``gpt-6.3-astra``).
+builds a schema-agnostic OCEL 2.0 Temporal KG (`ocel_kg.py`), induces Event-Clock
+dynamics & state transitions (`replay.py`) into a thread-safe `KnowledgeStore`,
+renders a focal-entity brief (excluding focal POs from competing supply,
+separating shippable FG from Raw Materials, surfacing BOM/production recovery
+and state-transition approvals), and verifies the locked LLM's JSON output with
+executable AutoHarness invariants (`verifier.py`) + bounded retry.
 """
 
 from __future__ import annotations
@@ -14,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from enterpriseharness.knowledge_store import CorrectionEntry, KnowledgeStore, LearnedRule
+from enterpriseharness.ocel_kg import TemporalOCELGraph
 from enterpriseharness.replay import analyze_sandbox
 from enterpriseharness.runners.codex_cli import (
     DEFAULT_MODEL,
@@ -21,13 +25,24 @@ from enterpriseharness.runners.codex_cli import (
     resolve_schema_path,
     run_codex_exec,
 )
+from enterpriseharness.verifier import verify_prediction
 
 _DOC_ID_RE = re.compile(r"\b([A-Z]{2,5}-(?:ORD|WO|SQTN|PINV|SINV|PREC|DN)-\d{4}-\d+)\b")
 _UPPER_TOKEN_RE = re.compile(r"\b([A-Z][A-Z0-9_-]{2,24})\b")
 
 
+def _extract_reorder_level(item_info: dict[str, Any]) -> float | None:
+    """Extract numeric item-master reorder level if present."""
+    for entry in item_info.get("reorder_levels") or []:
+        if isinstance(entry, dict):
+            val = entry.get("warehouse_reorder_level") or entry.get("reorder_level")
+            if isinstance(val, (int, float)) and float(val) > 0:
+                return round(float(val), 4)
+    return None
+
+
 class EnterpriseHarness:
-    """Event-Clock World Model harness implementing ``HarnessAdapter``."""
+    """OCEL 2.0 + Event-Clock World Model + AutoHarness Verifier implementing ``HarnessAdapter``."""
 
     def __init__(
         self,
@@ -37,7 +52,8 @@ class EnterpriseHarness:
         schemas_dir: Path | None = None,
         dry_run: bool = False,
         knowledge_store: KnowledgeStore | None = None,
-        brief_max_chars: int = 4000,
+        brief_max_chars: int = 4500,
+        max_verifier_retries: int = 2,
     ) -> None:
         self.name = "enterpriseharness"
         self.model = model
@@ -45,6 +61,7 @@ class EnterpriseHarness:
         self.schemas_dir = schemas_dir or Path("schemas")
         self.dry_run = dry_run
         self.brief_max_chars = brief_max_chars
+        self.max_verifier_retries = max_verifier_retries
         self.knowledge_store = knowledge_store if knowledge_store is not None else KnowledgeStore()
 
     def ingest_correction(
@@ -53,6 +70,7 @@ class EnterpriseHarness:
         scope: str,
         rule_text: str,
         source_evidence: list[str] | str | None = None,
+        valid_from: str = "",
     ) -> CorrectionEntry:
         """Append a versioned expert correction without code edits."""
         return self.knowledge_store.ingest_correction(
@@ -60,13 +78,16 @@ class EnterpriseHarness:
             scope=scope,
             rule_text=rule_text,
             source_evidence=source_evidence,
+            valid_from=valid_from,
         )
 
     def fit(self, sandbox_dir: Path, cutoff_date: str) -> KnowledgeStore:
-        """Induce an Event-Clock World Model purely from observable records <= cutoff_date."""
+        """Induce a thread-safe Event-Clock World Model purely from observable records <= cutoff_date."""
+        ocel_kg = TemporalOCELGraph.build_from_sandbox(sandbox_dir, cutoff_date)
         world_model = analyze_sandbox(sandbox_dir, cutoff_date)
+        world_model["ocel_kg_summary"] = ocel_kg.export_summary()
 
-        # Preserve any pre-ingested expert corrections while refreshing induced rules for this sandbox
+        # Construct a fresh per-task store (thread-safe: never mutates shared self.knowledge_store)
         store = KnowledgeStore(
             version=self.knowledge_store.version,
             cutoff_date=cutoff_date,
@@ -74,7 +95,7 @@ class EnterpriseHarness:
             world_model=world_model,
         )
 
-        norms = world_model.get("decision_norms", {})
+        norms = world_model.get("decision_norms") or {}
         cadence = norms.get("review_cadence_days")
         deferral_cap = norms.get("deferral_cap")
         if cadence is not None or deferral_cap is not None:
@@ -92,7 +113,7 @@ class EnterpriseHarness:
                     scope="decision_norms",
                     rule_text="; ".join(parts).capitalize() + ".",
                     confidence=0.95,
-                    evidence_ids=list(norms.get("deferral_cap_citations", []))[:4],
+                    evidence_ids=list(norms.get("deferral_cap_citations") or [])[:4],
                 )
             )
 
@@ -114,7 +135,7 @@ class EnterpriseHarness:
                 LearnedRule(
                     rule_id=f"flag_norm_{flag}",
                     scope="decision_norms",
-                    rule_text=f"For flag `{flag}`, observed precedent actions: {', '.join(summary_parts)}.",
+                    rule_text=f"For active flag `{flag}`, precedent actions: {', '.join(summary_parts)}.",
                     confidence=min(0.99, 0.6 + 0.05 * min(total, 8)),
                     evidence_ids=sample_cits,
                 )
@@ -130,15 +151,13 @@ class EnterpriseHarness:
                     scope="supply_state",
                     rule_text=(
                         f"{len(still_draft_excl)} Draft PO(s) in ERP were already deferred or rejected in "
-                        f"mail/ToDos; exclude them from active competing supply, while counting submitted open "
-                        f"POs and non-deferred/non-rejected Draft POs."
+                        f"mail/ToDos; exclude them (and the focal PO itself) from competing supply."
                     ),
                     confidence=0.98,
                     evidence_ids=cits,
                 )
             )
 
-        self.knowledge_store = store
         return store
 
     def extract_focus_entities(self, prompt_text: str, world_model: dict[str, Any]) -> dict[str, set[str]]:
@@ -177,157 +196,196 @@ class EnterpriseHarness:
         *,
         max_chars: int | None = None,
     ) -> str:
-        """Render a compact (~2-4 KB), entity-targeted Event-Clock World Model brief."""
+        """Render a compact, focal-entity Event-Clock World Model brief with section-aware budgeting."""
         active_store = store or self.knowledge_store
         budget = max_chars if max_chars is not None else self.brief_max_chars
         world_model = active_store.world_model or {}
         question = str(task.get("prompt") or task.get("question") or "")
         focus = self.extract_focus_entities(question, world_model)
+        # Record focus POs on world_model for downstream AutoHarness verification
+        world_model["_focus_po_ids"] = sorted(focus["po_ids"])
 
-        sections: list[str] = []
-        sections.append(
-            f"=== Event-Clock World Model Brief (as_of={active_store.cutoff_date}, store=v{active_store.version}) ==="
+        # Priority-ordered sections: focal operational evidence FIRST, global norms AFTER
+        header = (
+            f"=== EnterpriseHarness v0.2 Event-Clock Brief "
+            f"(as_of={active_store.cutoff_date}, store=v{active_store.version}) ==="
         )
+        kg_sum = world_model.get("ocel_kg_summary") or {}
+        if kg_sum:
+            header += (
+                f"\nOCEL 2.0 KG: {kg_sum.get('objects_count', 0)} objects, "
+                f"{kg_sum.get('events_count', 0)} events, "
+                f"{kg_sum.get('visible_tables_count', 0)} visible tables "
+                f"({kg_sum.get('hidden_or_empty_tables_count', 0)} role-hidden/empty = unknown)."
+            )
 
-        # 1. Expert Corrections (highest precedence)
-        corrections = active_store.latest_corrections()
+        sections: list[str] = [header]
+
+        # 1. Expert Corrections (filtered by valid_from <= cutoff_date)
+        corrections = active_store.latest_corrections(as_of=active_store.cutoff_date or None)
         if corrections:
-            lines = ["[Expert Corrections]"]
+            lines = ["[Expert Corrections (Active <= Cutoff)]"]
             for c in corrections:
                 ev = f" [ref: {', '.join(c.source_evidence[:3])}]" if c.source_evidence else ""
                 lines.append(f"- ({c.correction_id} v{c.version} | {c.scope}) {c.rule_text}{ev}")
             sections.append("\n".join(lines))
 
-        # 2. Induced Decision Norms
+        # 2. Targeted Supply & Competing PO State (EXPLICITLY excluding focal PO from competing supply)
         norms = world_model.get("decision_norms") or {}
-        norm_lines = ["[Induced Decision Norms (Observable Mail + ToDos <= Cutoff)]"]
-        cadence = norms.get("review_cadence_days")
-        cap = norms.get("deferral_cap")
-        norm_lines.append(
-            f"- Review cadence: {cadence if cadence is not None else 'n/a'} day(s) "
-            f"(n={norms.get('review_cadence_samples', 0)}); "
-            f"deferral cap: {cap if cap is not None else 'n/a'} unanswered review(s) "
-            f"(refs: {', '.join((norms.get('deferral_cap_citations') or [])[:3]) or 'none'})."
-        )
-        flag_map = norms.get("action_frequencies_by_flag") or {}
-        for flag, stats in sorted(flag_map.items()):
-            total = int(stats.get("total", 0))
-            actions = stats.get("actions") or {}
-            act_str = ", ".join(
-                f"{a}={info['count']}/{total} ({info['share']:.0%})" for a, info in actions.items()
-            )
-            cits: list[str] = []
-            for info in actions.values():
-                for c in info.get("sample_citations") or []:
-                    if c not in cits and len(cits) < 2:
-                        cits.append(c)
-            norm_lines.append(f"- Flag `{flag}`: {act_str} [refs: {', '.join(cits) or 'none'}]")
-        sections.append("\n".join(norm_lines))
+        supply = world_model.get("supply_snapshot") or {}
+        items_map = supply.get("items") or {}
+        target_items = sorted(focus["item_codes"])
+        focal_po_set = focus["po_ids"]
 
-        # 3. Pending Review Timeline for mentioned POs
+        if target_items and not focus["so_ids"]:
+            s_lines = [
+                f"[Targeted Supply & Competing PO State (focal PO excluded from competing supply; "
+                f"burn={supply.get('burn_window_days', 14)}d, planner_fc_as_of={supply.get('latest_planner_forecast_date') or 'n/a'})]"
+            ]
+            for code in target_items[:6]:
+                info = items_map.get(code)
+                if not info:
+                    continue
+                all_active = info.get("active_competing_pos") or []
+                other_active = [p for p in all_active if p.get("po_id") not in focal_po_set]
+                focal_matches = [p for p in all_active if p.get("po_id") in focal_po_set]
+                excl_pos = info.get("excluded_draft_pos") or []
+
+                other_qty = round(sum(float(p.get("remaining_qty") or 0.0) for p in other_active), 4)
+                rel = float(info.get("released_stock") or 0.0)
+                eff_now = round(rel + other_qty, 4)
+                proj_next = float(info.get("projected_next_review_released_stock") or 0.0)
+                eff_next = round(proj_next + other_qty, 4)
+                reorder_lvl = _extract_reorder_level(info)
+
+                flag_status = ""
+                if reorder_lvl is not None:
+                    now_state = "ABOVE_TARGET" if eff_now >= reorder_lvl else "BELOW_TARGET(flag_cleared)"
+                    next_state = "ABOVE_TARGET" if eff_next >= reorder_lvl else "BELOW_TARGET(flag_clears)"
+                    flag_status = (
+                        f" | master_reorder={reorder_lvl}: eff_now={eff_now} ({now_state}), "
+                        f"eff_at_next_review={eff_next} ({next_state})"
+                    )
+
+                fc = info.get("planner_forecast_daily")
+                fc_str = f"{fc}/d" if fc is not None else "n/a"
+                s_lines.append(
+                    f"- {code} ({info.get('stock_uom', '')}): released={rel}, quarantine={info['quarantine_stock']}, "
+                    f"other_active_competing_po_qty={other_qty} (focal_po_excluded={bool(focal_matches)}), "
+                    f"daily_burn={info['daily_burn_rate']}/d (planner_fc={fc_str}), "
+                    f"proj_next_rev_released={proj_next}{flag_status}"
+                )
+                other_desc = (
+                    ", ".join(
+                        f"{p['po_id']}({'Draft' if p['is_draft'] else p['status']}:rem={p['remaining_qty']})"
+                        for p in other_active[:6]
+                    )
+                    or "none"
+                )
+                s_lines.append(f"  * Other active competing POs: {other_desc}")
+                if excl_pos:
+                    excl_desc = ", ".join(
+                        f"{p['po_id']}({p.get('excluded_disposition')}@{p.get('excluded_date')}, ref={p.get('excluded_citation')})"
+                        for p in excl_pos[:4]
+                    )
+                    s_lines.append(f"  * Excluded (deferred/rejected) Draft POs: {excl_desc}")
+            sections.append("\n".join(s_lines))
+
+        # 3. Pending Review Timeline for focal POs
         pending_pos = norms.get("pending_review_pos") or []
-        focused_pending = (
-            [p for p in pending_pos if p.get("po_id") in focus["po_ids"]]
-            if focus["po_ids"]
-            else pending_pos[:5]
-        )
+        focused_pending = [p for p in pending_pos if p.get("po_id") in focal_po_set] if focal_po_set else []
         if focused_pending:
-            p_lines = ["[Pending Review PO Timelines]"]
-            for p in focused_pending[:8]:
+            p_lines = ["[Focal PO Review Timeline]"]
+            for p in focused_pending[:6]:
                 p_lines.append(
                     f"- {p['po_id']}: reviews_so_far={p['review_count']}, last_review={p['last_review_date']}, "
-                    f"next_review={p.get('next_review_date') or 'n/a'}, flags={p.get('last_flags') or []}, "
+                    f"next_review={p.get('next_review_date') or 'n/a'}, prior_flags={p.get('last_flags') or []} "
+                    f"(verify whether each prior flag is still active or cleared at next_review!), "
                     f"refs={p.get('citations') or []}"
                 )
             sections.append("\n".join(p_lines))
 
-        # 4. Targeted Supply & Competing PO State
-        supply = world_model.get("supply_snapshot") or {}
-        items_map = supply.get("items") or {}
-        target_items = sorted(focus["item_codes"])
-        if not target_items and focus["po_ids"]:
-            target_items = []
-        if target_items:
-            s_lines = [
-                f"[Supply & Competing PO Snapshot (burn_window={supply.get('burn_window_days', 14)}d, "
-                f"planner_forecast_as_of={supply.get('latest_planner_forecast_date') or 'n/a'})]"
-            ]
-            for code in target_items[:8]:
-                info = items_map.get(code)
-                if not info:
-                    continue
-                active_pos = info.get("active_competing_pos") or []
-                excl_pos = info.get("excluded_draft_pos") or []
-                active_desc = (
-                    ", ".join(
-                        f"{p['po_id']}({'Draft' if p['is_draft'] else p['status']}:rem={p['remaining_qty']})"
-                        for p in active_pos[:6]
-                    )
-                    or "none"
-                )
-                excl_desc = (
-                    ", ".join(
-                        f"{p['po_id']}({p.get('excluded_disposition')}@{p.get('excluded_date')}, "
-                        f"ref={p.get('excluded_citation')})"
-                        for p in excl_pos[:4]
-                    )
-                    or "none"
-                )
-                fc = info.get("planner_forecast_daily")
-                fc_str = f"{fc}/d" if fc is not None else "n/a"
-                s_lines.append(
-                    f"- {code} ({info.get('stock_uom', '')}): released={info['released_stock']}, "
-                    f"quarantine={info['quarantine_stock']}, "
-                    f"active_competing_po_qty={info['active_competing_po_qty']} "
-                    f"(submitted={info['submitted_open_po_qty']}, active_draft={info['active_draft_po_qty']}); "
-                    f"daily_burn={info['daily_burn_rate']}/d (planner_fc={fc_str}), "
-                    f"proj_2d_released={info['projected_2d_released_stock']}, "
-                    f"proj_next_rev_released={info['projected_next_review_released_stock']}"
-                )
-                s_lines.append(f"  * Active competing POs: {active_desc}")
-                if excl_pos:
-                    s_lines.append(f"  * Excluded (already deferred/rejected) Draft POs: {excl_desc}")
-            sections.append("\n".join(s_lines))
-
-        # 5. Targeted Fulfilment Queue & Bottleneck Pressure
+        # 4. Targeted Fulfilment Queue, BOM Recovery & Historical Near-Miss Slip Rate
         fulfil = world_model.get("fulfilment_pressure") or {}
         open_sos = fulfil.get("open_sales_orders") or []
         focused_sos = [
             so
             for so in open_sos
-            if (so.get("sales_order_id") in focus["so_ids"]) or (so.get("sku") in focus["item_codes"])
+            if (so.get("sales_order_id") in focus["so_ids"])
+            or (so.get("sku") in focus["item_codes"] and focus["so_ids"])
         ]
-        # If the prompt asks about open sales orders / cohort without naming individual SOs, include top open SOs
-        if not focused_sos and any(
-            kw in question.lower()
-            for kw in ("sales order", "fulfil", "fulfill", "cohort", "deliver", "complete")
-        ):
-            focused_sos = open_sos[:12]
-
         if focused_sos:
+            h_stats = fulfil.get("historical_delivery_stats") or {}
             f_lines = [
-                f"[Order-Queue & Fulfilment Pressure (total_open_SOs={fulfil.get('total_open_sales_orders', 0)}, "
-                f"overdue={fulfil.get('overdue_sales_orders', 0)})]"
+                f"[Order-Queue, BOM Recovery & Slip Dynamics (open_SOs={fulfil.get('total_open_sales_orders', 0)}, "
+                f"overdue={fulfil.get('overdue_sales_orders', 0)}; hist_deliveries={h_stats.get('orders_with_deliveries', 0)}, "
+                f"1-2_unit_short_slips={h_stats.get('near_miss_1_to_2_short_count', 0)}, "
+                f"completed_late={h_stats.get('completed_late_count', 0)})]"
             ]
-            for so in focused_sos[:12]:
-                f_lines.append(
-                    f"- {so['sales_order_id']} ({so['sku']}, due={so['delivery_date']}, "
-                    f"days_to_due={so['days_to_due']}, fifo_rank={so['fifo_rank']}): "
-                    f"rem={so['remaining_qty']}, competing_ahead={so['competing_ahead_qty']} "
-                    f"(overdue_ahead={so['competing_overdue_ahead_qty']}), "
-                    f"fg_released={so['released_fg_stock']}, fg_quar={so['quarantine_fg_stock']}, "
-                    f"net_fg_surplus={so['net_fg_surplus_shortfall']}, "
-                    f"open_WOs={so['open_work_orders_count']} (rem={so['open_work_orders_remaining_qty']}), "
-                    f"14d_NC={so['recent_14d_nc_count']}, 14d_rej_QI={so['recent_14d_rejected_qi_count']}, "
-                    f"30d_completed_on_sku={so['recent_30d_completed_orders_on_sku']}"
+            for so in focused_sos[:8]:
+                nc_str = (
+                    "unknown(role-hidden)"
+                    if so["recent_14d_nc_count"] is None
+                    else str(so["recent_14d_nc_count"])
                 )
+                qi_str = (
+                    "unknown(role-hidden)"
+                    if so["recent_14d_rejected_qi_count"] is None
+                    else str(so["recent_14d_rejected_qi_count"])
+                )
+                bom_str = ", ".join(so.get("bom_incoming_supply") or []) or "none"
+                f_lines.append(
+                    f"- {so['sales_order_id']} ({so['sku']}, due={so['delivery_date']}, days_to_due={so['days_to_due']}, "
+                    f"fifo_rank={so['fifo_rank']}): rem={so['remaining_qty']}, competing_ahead={so['competing_ahead_qty']}, "
+                    f"shippable_fg={so['released_fg_stock']}, fg_quar={so['quarantine_fg_stock']}, "
+                    f"net_fg={so['net_fg_surplus_shortfall']}, 7d_fg_prod={so.get('recent_7d_fg_released_qty', 0)}, "
+                    f"open_WOs={so['open_work_orders_count']}(rem={so['open_work_orders_remaining_qty']}), "
+                    f"14d_NC={nc_str}, 14d_rej_QI={qi_str}, 30d_done={so['recent_30d_completed_orders_on_sku']}"
+                )
+                if bom_str != "none":
+                    f_lines.append(f"  * Incoming BOM component supply: {bom_str}")
             sections.append("\n".join(f_lines))
 
-        brief = "\n\n".join(sections).strip()
-        if len(brief) <= budget:
-            return brief
-        suffix = "\n... [brief truncated to budget]"
-        return brief[: max(0, budget - len(suffix))].rstrip() + suffix
+        # 5. Induced Decision Norms & State-Transition Dynamics (INCLUDING approvals after flag clearance!)
+        norm_lines = ["[Induced Decision Norms & Next-Review Transitions (Observable <= Cutoff)]"]
+        cadence = norms.get("review_cadence_days")
+        cap = norms.get("deferral_cap")
+        norm_lines.append(
+            f"- Cadence: {cadence if cadence is not None else 'n/a'}d "
+            f"(n={norms.get('review_cadence_samples', 0)}); deferral cap: {cap if cap is not None else 'n/a'} reviews; "
+            f"total observed mail approvals={norms.get('total_mail_approvals', 0)}."
+        )
+        # Transition probabilities P(action_{t+1} | prior_flag) — surfaces approvals!
+        trans_map = norms.get("transition_after_flag") or {}
+        if trans_map:
+            for fl, tinfo in sorted(trans_map.items()):
+                tot = int(tinfo.get("total_transitions", 0))
+                n_acts = tinfo.get("next_actions") or {}
+                t_str = ", ".join(f"{a}={d['count']}/{tot} ({d['share']:.0%})" for a, d in n_acts.items())
+                norm_lines.append(
+                    f"- Next-review transition after `{fl}` hold: {t_str} "
+                    f"(note: approvals occur when the underlying flag clears via stock burn or competing PO removal)."
+                )
+        for rule in active_store.rules[:6]:
+            if rule.scope == "decision_norms" and rule.rule_id.startswith("flag_norm_"):
+                ev = f" [refs: {', '.join(rule.evidence_ids[:2])}]" if rule.evidence_ids else ""
+                norm_lines.append(f"- {rule.rule_text}{ev}")
+        sections.append("\n".join(norm_lines))
+
+        # Line-aware budgeting (never slice mid-ID!)
+        out_lines: list[str] = []
+        used = 0
+        for sec in sections:
+            for line in sec.splitlines():
+                cost = len(line) + 1
+                if used + cost > budget:
+                    break
+                out_lines.append(line)
+                used += cost
+            if used + 1 <= budget:
+                out_lines.append("")
+                used += 1
+        return "\n".join(out_lines).strip()
 
     def build_augmented_prompt(self, task: dict[str, Any], knowledge_brief: str) -> str:
         """Prepend the Event-Clock World Model brief to the exact opaque task prompt."""
@@ -336,35 +394,73 @@ class EnterpriseHarness:
             f"{knowledge_brief}\n\n"
             f"Verification Discipline:\n"
             f"- The Event-Clock World Model Brief above was computed purely from files in this workspace "
-            f"(records <= cutoff_date). Verify every figure and decision norm directly against the "
-            f"workspace JSONL files before finalizing your answer.\n"
+            f"(records <= cutoff_date). Verify every figure, BOM/receipt path, and flag status directly "
+            f"against the workspace JSONL files before finalizing your answer.\n"
             f"- Cite exact workspace record IDs (`canonical_id` or `native_id`) in `citations`.\n\n"
             f"---\n\n"
             f"{base_prompt}"
         )
 
     def solve(self, sandbox_dir: Path, task: dict[str, Any], out_dir: Path) -> dict[str, Any]:
-        """Fit on the task's observable sandbox, build targeted brief, and run stock Codex CLI."""
+        """Fit OCEL 2.0 + World Model, run locked LLM, and run AutoHarness executable verifier with bounded retry."""
         out_dir.mkdir(parents=True, exist_ok=True)
         cutoff_date = str(task.get("as_of") or task.get("cutoff_date") or "")
+        ocel_kg = TemporalOCELGraph.build_from_sandbox(sandbox_dir, cutoff_date)
         store = self.fit(sandbox_dir, cutoff_date)
         brief = self.build_world_model_brief(task, store=store, max_chars=self.brief_max_chars)
 
         (out_dir / "event_clock_brief.txt").write_text(brief + "\n", encoding="utf-8")
         (out_dir / "world_model.json").write_text(
-            json.dumps(store.world_model, indent=2) + "\n",
-            encoding="utf-8",
+            json.dumps(store.world_model, indent=2) + "\n", encoding="utf-8"
         )
+        (out_dir / "ocel_kg_summary.json").write_text(
+            json.dumps(ocel_kg.export_summary(), indent=2) + "\n", encoding="utf-8"
+        )
+        store.save(out_dir / "knowledge_store.json")
 
-        prompt = self.build_augmented_prompt(task, brief)
+        base_aug_prompt = self.build_augmented_prompt(task, brief)
         schema_path = resolve_schema_path(task, self.schemas_dir)
-        return run_codex_exec(
-            sandbox_dir=sandbox_dir,
-            task_id=str(task["task_id"]),
-            prompt=prompt,
-            schema_path=schema_path,
-            out_dir=out_dir,
-            model=self.model,
-            timeout_s=self.timeout_s,
-            dry_run=self.dry_run,
+
+        verifier_history: list[dict[str, Any]] = []
+        prompt = base_aug_prompt
+        result: dict[str, Any] = {}
+
+        max_attempts = 1 if self.dry_run else (1 + max(0, self.max_verifier_retries))
+        for attempt in range(1, max_attempts + 1):
+            result = run_codex_exec(
+                sandbox_dir=sandbox_dir,
+                task_id=str(task["task_id"]),
+                prompt=prompt,
+                schema_path=schema_path,
+                out_dir=out_dir,
+                model=self.model,
+                timeout_s=self.timeout_s,
+                dry_run=self.dry_run,
+            )
+            if self.dry_run:
+                break
+
+            ver = verify_prediction(
+                result.get("prediction"),
+                task,
+                sandbox_dir,
+                store.world_model,
+                ocel_kg=ocel_kg,
+            )
+            verifier_history.append({"attempt": attempt, **ver.to_dict()})
+            if ver.passed or attempt == max_attempts:
+                break
+
+            # Bounded AutoHarness repair retry with concrete counterexamples
+            prev_json = json.dumps(result.get("prediction"), indent=2)
+            prompt = (
+                f"{base_aug_prompt}\n\n"
+                f"Previous attempt JSON:\n```json\n{prev_json}\n```\n\n"
+                f"{ver.repair_prompt}"
+            )
+
+        (out_dir / "verifier_log.json").write_text(
+            json.dumps(verifier_history, indent=2) + "\n", encoding="utf-8"
         )
+        result["verifier_history"] = verifier_history
+        return result

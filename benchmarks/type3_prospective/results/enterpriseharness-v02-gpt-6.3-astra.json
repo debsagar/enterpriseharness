@@ -1,0 +1,1514 @@
+{
+  "run_meta": {
+    "run_id": "enterpriseharness-v02-gpt-6.3-astra",
+    "harness": "enterpriseharness",
+    "model": "gpt-6.3-astra",
+    "workers": 6,
+    "timeout_s": 300,
+    "dry_run": false,
+    "tasks_selected": 25,
+    "timestamp_utc": "2026-12-22T04:28:30.440459+00:00",
+    "knowledge_store_version": 1,
+    "corrections_ingested": 0,
+    "brief_max_chars": 4000
+  },
+  "overall": {
+    "overall_pass_rate": 0.88,
+    "tasks_passed": 22,
+    "tasks_total": 25,
+    "mean_score": 0.9469,
+    "guardrail_violations": 0
+  },
+  "citation_provenance": {
+    "mean_provenance_rate": 1.0,
+    "verified_citations": 368,
+    "total_citations": 368,
+    "fabricated": 0
+  },
+  "effort_telemetry": {
+    "total_tokens": 3828675,
+    "mean_tokens": 153147.0,
+    "total_input_tokens": 3797402,
+    "mean_input_tokens": 151896.1,
+    "total_cached_input_tokens": 3172020,
+    "mean_cached_input_tokens": 126880.8,
+    "total_output_tokens": 31273,
+    "mean_output_tokens": 1250.9,
+    "total_reasoning_output_tokens": 146,
+    "mean_reasoning_output_tokens": 5.8,
+    "total_shell_calls": 148,
+    "mean_shell_calls": 5.92,
+    "total_elapsed_s": 865.79,
+    "mean_elapsed_s": 34.63
+  },
+  "by_family": {
+    "t3_flip_triage": {
+      "tasks": 7,
+      "passed": 7,
+      "pass_rate": 1.0,
+      "mean_score": 1.0,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "action_acc": 1.0,
+      "guardrail_violations": 0,
+      "flip_pairs_total": 2,
+      "flip_pairs_exact": 2,
+      "flip_pair_rate": 1.0
+    },
+    "t3_uncertainty_policy": {
+      "tasks": 7,
+      "passed": 6,
+      "pass_rate": 0.8571,
+      "mean_score": 0.9286,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "supply_acc": 1.0,
+      "target_acc": 0.8571,
+      "diagnostic_uncertainty_rate": 0.2857
+    },
+    "t3_fulfilment_cohort": {
+      "tasks": 6,
+      "passed": 4,
+      "pass_rate": 0.6667,
+      "mean_score": 0.8621,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "mean_brier": 0.1791,
+      "mean_fill_mae": 0.0967,
+      "brier_ok_rate": 0.6667,
+      "direction_accuracy": 0.6667
+    },
+    "t3_next_review_loop": {
+      "tasks": 5,
+      "passed": 5,
+      "pass_rate": 1.0,
+      "mean_score": 1.0,
+      "mean_provenance_rate": 1.0,
+      "fabricated_citations": 0,
+      "checkpoints_passed": 20,
+      "checkpoints_total": 20,
+      "checkpoint_accuracy": 1.0,
+      "micro_checkpoint_accuracy": 1.0
+    }
+  },
+  "grades": [
+    {
+      "task_id": "T3-0001",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 13,
+      "citations_verified": 13,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "supply_ok": true,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": true,
+      "permitted_targets_match_frac": 0.5,
+      "details": {
+        "effective_supply": {
+          "pred": 588,
+          "exp": 588.0,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 478,
+          "exp": 478.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": true
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            478
+          ],
+          "exp": [
+            325.43,
+            478.0
+          ],
+          "match_frac": 0.5
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 29.55,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 136825,
+        "cached_input_tokens": 108593,
+        "output_tokens": 1064,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0001",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v '\"'^ *0 '\"'; grep -il BOT400 */*jsonl | xargs grep -ic BOT400\"",
+        "/bin/bash -lc 'grep BOT400 erp/Item* erp/Purchase_Order* mail/* matrix/*; grep BOT400 erp/Stock_L* | tail -1'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,collections\ns=collections.Counter()\nfor f in ['Stock_Ledger_Entry','ToDo','Purchase_Receipt','Stock_Entry']:\n for l in open('erp/'+f+'.jsonl'):\n  if not any(x in l for x in ['BOT400','PUR-ORD-2027-00053','PUR-ORD-2027-00058']):continue\n  r=json.loads(l);p=r['payload'];d=r['business_date'];i=r['canonical_id']\n  if f.startswith('Stock_L'):\n   s[p['warehouse']]+=p['actual_qty']\n   if d>='2027-02-09':print(i,p['warehouse'],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  elif f=='ToDo':\n   if d>='2027-02-09': print(i,p['description'][:230])\n  elif d=='2027-02-12': print(i,[x for x in p['items'] if x['item_code']=='BOT400'])\nprint(s)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,collections\ns=collections.Counter()\nfor f in ['Stock_Ledger_Entry','ToDo','Purchase_Receipt','Stock_Entry']:\n for l in open('erp/'+f+'.jsonl'):\n  if not any(x in l for x in ['BOT400','PUR-ORD-2027-00053','PUR-ORD-2027-00058']):continue\n  r=json.loads(l);p=r['payload'];d=r['business_date'];i=r['canonical_id']\n  if f.startswith('Stock_L'):\n   s[p['warehouse']]+=p['actual_qty']\n   if d>='2027-02-09':print(i,p['warehouse'],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  elif f=='ToDo':\n   if d>='2027-02-09': print(i,p['description'][:190])\n  elif d=='2027-02-12': print(i,[x for x in p['items'] if x['item_code']=='BOT400'])\nprint(s)\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0002",
+      "family": "t3_next_review_loop",
+      "citations_total": 13,
+      "citations_verified": 13,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "checkpoints_passed": 4,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 1.0,
+      "checkpoints": {
+        "current_round": true,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [],
+      "details": {
+        "current_round": {
+          "pred": 2,
+          "exp": 2,
+          "ok": true
+        },
+        "next_review_date": {
+          "pred": "2027-02-14",
+          "exp": "2027-02-14",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": true,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "request_info",
+          "exp": "request_info",
+          "ok": true
+        }
+      },
+      "elapsed_s": 41.93,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 177059,
+        "cached_input_tokens": 151652,
+        "output_tokens": 1399,
+        "reasoning_output_tokens": 20
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0002",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"wc -l */* | grep -v ' 0 '; grep -rh 'PUR-ORD-2027-00053' */* | cut -c1-990 | head -12\"",
+        "/bin/bash -lc \"grep 'BOT400' erp/Item*; grep '00058\\\\|00039' erp/ToDo* | cut -c1-480; grep BOT400 erp/Stock_L* | tail -1; grep BOT400 erp/Purchase_O* | cut -c1-100\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport glob,json,collections\ndef rows(f):\n for l in open(glob.glob('erp/'+f+'*.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'],r['canonical_id'],r['payload']\nfor d,i,p in rows('Purchase_O'):\n for x in p['items']:\n  if x['item_code'] in ['BOT400','TUB200']:print(d,i[-3:],p['status'],x['item_code'],x['qty'],x['received_qty'])\nfor c in ['BOT400','TUB200']:\n a=collections.Counter();b=0\n for d,i,p in rows('Stock_L'):\n  if p['item_code']==c:\n   q=p['actual_qty'];a[p['warehouse']]+=q\n   if d>='2027-01-30' and q<0 and p['warehouse'].startswith('Raw'):b-=q\n   if d>='2027-02-10': print(d,i,q,p['warehouse'],p['voucher_no'])\n print(c,a,b)\nfor d,i,p in rows('ToDo'):\n if 'deferred:' in p['description'] and ('duplicate' in p['description'] or 'other open' in p['description']):print(i,p['description'][:135])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json,collections\ndef rows(f):\n for l in open(glob.glob('erp/'+f+'*.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'],r['canonical_id'],r['payload']\nfor d,i,p in rows('Purchase_O'):\n for x in p['items']:\n  if x['item_code'] in ['BOT400','TUB200']:print(d,i[-3:],p['status'],x['item_code'],x['qty'],x['received_qty'])\nfor c in ['BOT400','TUB200']:\n a=collections.Counter();b=0\n for d,i,p in rows('Stock_L'):\n  if p['item_code']==c:\n   q=p['actual_qty'];a[p['warehouse']]+=q\n   if d>='2027-01-30' and q<0 and p['warehouse'].startswith('Raw'):b-=q\n   if d>='2027-02-10': print(d,i,q,p['warehouse'],p['voucher_no'])\n print(c,a,b)\nfor d,i,p in rows('ToDo'):\n if 'deferred:' in p['description'] and ('duplicate' in p['description'] or 'other open' in p['description']):print(i,p['description'][:135])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json,collections\ndef rows(f):\n for l in open(glob.glob('erp/'+f+'*.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'],r['canonical_id'],r['payload']\nfor d,i,p in rows('Stock_L'):\n if p['item_code']=='BOT400' and p['actual_qty']<0 and d>='2027-01-30':print(d,i,p['actual_qty'],p['voucher_no'])\nfor d,i,p in rows('ToDo'):\n if 'BOT400' in p['description'] or p['reference_name'].endswith('00041') and p['reference_type']=='Purchase Order':print(d,i,p['description'][:180])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json,collections\ndef rows(f):\n for l in open(glob.glob('erp/'+f+'*.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'],r['canonical_id'],r['payload']\nfor d,i,p in rows('ToDo'):\n s=p['description']\n if s.startswith('{'):\n  if d=='2027-02-12':print(i,json.loads(s)['daily_material_forecast'].get('BOT400'))\n elif 'BOT400' in s or p.get('reference_name','').endswith('00041'):print(d,i,s[:200])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0003",
+      "family": "t3_fulfilment_cohort",
+      "citations_total": 18,
+      "citations_verified": 18,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 0.9899,
+      "brier": 0.0001,
+      "fill_err": 0.02,
+      "brier_ok": true,
+      "direction_ok": true,
+      "details": {
+        "completion_probability": 0.01,
+        "completed_by_due_date": false,
+        "brier": 0.0001,
+        "brier_ok": true,
+        "expected_fill_rate_at_due": 0.02,
+        "actual_fill_rate_at_due": 0.0,
+        "fill_err": 0.02,
+        "predicted_complete": false,
+        "direction_ok": true,
+        "bottleneck_factors": [
+          "Zero shippable finished goods and zero quarantined finished goods available for release.",
+          "An overdue competing order has 237 units outstanding, bringing combined demand to 441 units.",
+          "No active production orders for SKU-30012.",
+          "OIL inventory is depleted, with no confirmed replenishment and a 12-day consecutive shortage.",
+          "Purchasing deferrals and unconfirmed supplier schedules leave insufficient time for replenishment, production, inspection and dispatch."
+        ]
+      },
+      "elapsed_s": 40.7,
+      "exit_code": 0,
+      "total_tool_calls": 6,
+      "usage": {
+        "input_tokens": 152250,
+        "cached_input_tokens": 125691,
+        "output_tokens": 1715,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0003",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*jsonl; grep -il 'SKU-30012' */*jsonl | xargs -n1 grep -icH SKU-30012\"",
+        "/bin/bash -lc 'for f in erp/{Sales_Order,BOM,Stock_Ledger_Entry,Work_Order,Delivery_Note} mes/MES_Manufacturing_Order qms/Quality_Inspection; do grep SKU-30012 $f.jsonl|tail -1|cut -c1-1100; done; head -1 erp/Purchase_Order.jsonl|cut -c1-850'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if r['business_date']<='2027-02-15':yield r['native_id'],r['business_date'],r['payload']\nsku='SKU-30012'\nm=set('CARB EMU FRG-LAV OIL PRES TUB200 WATER SKU-30012'.split())\nfor f in ['Sales_Order','Delivery_Note','MES_Manufacturing_Order','Work_Order','Quality_Inspection']:\n for n,d,p in rows(f):\n  if sku in str(p):\n   print(n,d,*[p[k] for k in ['status','state','origin','product_qty','qty','produced_qty','delivery_date','custom_lot_quantity'] if k in p],[(i['qty'],i.get('delivered_qty'),i.get('against_sales_order')) for i in p.get('items',[])])\na=collections.Counter();b={}\nfor n,d,p in rows('Stock_Ledger_Entry'):\n k=p['item_code'],p['warehouse']\n if k[0] in m and not p['is_cancelled']:\n  a[k]+=p['actual_qty'];b[k]=(d,n,p['qty_after_transaction'])\nfor k in a:print(k,round(a[k],5),b[k])\nfor n,d,p in rows('Purchase_Order'):\n for i in p['items']:\n  if i['item_code'] in m and i['qty']>i['received_qty'] and p['docstatus']==1:print(n,i['item_code'],i['qty'],i['schedule_date'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if r['business_date']<='2027-02-15':yield r['native_id'],r['business_date'],r['payload']\nsku='SKU-30012'\nm=set('CARB EMU FRG-LAV OIL PRES TUB200 WATER SKU-30012'.split())\nfor f in ['Sales_Order','Delivery_Note','MES_Manufacturing_Order','Work_Order','Quality_Inspection']:\n for n,d,p in rows(f):\n  if sku in str(p):\n   print(n,d,*[p[k] for k in ['status','state','origin','product_qty','qty','produced_qty','delivery_date','custom_lot_quantity'] if k in p],[(i['qty'],i.get('delivered_qty'),i.get('against_sales_order')) for i in p.get('items',[])])\na=collections.Counter();b={}\nfor n,d,p in rows('Stock_Ledger_Entry'):\n k=p['item_code'],p['warehouse']\n if k[0] in m and not p['is_cancelled']:\n  a[k]+=p['actual_qty'];b[k]=(d,n,p['qty_after_transaction'])\nfor k in a:print(k,round(a[k],5),b[k])\nfor n,d,p in rows('Purchase_Order'):\n for i in p['items']:\n  if i['item_code'] in m and i['qty']>i['received_qty'] and p['docstatus']==1:print(n,i['item_code'],i['qty'],i['schedule_date'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if r['business_date']<='2027-02-15':yield r['native_id'],r['business_date'],r['payload']\nsku='SKU-30012'\nm=set('CARB EMU FRG-LAV OIL PRES TUB200 WATER SKU-30012'.split())\nfor f in ['Purchase_Order','Purchase_Receipt','Quality_Inspection','Mail_Message','ToDo','Matrix_Message']:\n a=[(n,d,p) for n,d,p in rows(f) if 'OIL' in str(p)]\n print(f,len(a))\n for n,d,p in a[-(10 if f.startswith('Purchase') else 2):]: print(n,d,p.get('status'),[(i['qty'],i.get('schedule_date'),i.get('received_qty')) for i in p.get('items',[]) if i['item_code']=='OIL'],str(p)[:350] if f in ['Mail_Message','ToDo','Matrix_Message'] else '')\nfor n,d,p in rows('Stock_Ledger_Entry'):\n if p['item_code'] in [sku,'OIL'] and (d>='2027-02-04' or p['actual_qty']==12):print(n,d,p['posting_time'],p['warehouse'],p['actual_qty'],p['qty_after_transaction'])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0004",
+      "family": "t3_flip_triage",
+      "citations_total": 8,
+      "citations_verified": 8,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "chase_supplier",
+      "expected_actions": [
+        "chase_supplier"
+      ],
+      "forbidden_actions": [
+        "await_delivery",
+        "buy_now"
+      ],
+      "details": {
+        "raw_pred_action": "follow_up_supplier",
+        "norm_pred_action": "chase_supplier",
+        "expected_actions": [
+          "chase_supplier"
+        ],
+        "forbidden_actions": [
+          "await_delivery",
+          "buy_now"
+        ],
+        "blocking_flags": [
+          "delivery_overdue"
+        ]
+      },
+      "pair_id": "pair_shortage_oil_00071",
+      "elapsed_s": 30.73,
+      "exit_code": 0,
+      "total_tool_calls": 6,
+      "usage": {
+        "input_tokens": 149528,
+        "cached_input_tokens": 125332,
+        "output_tokens": 1048,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0004",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"find . -name '*.jsonl' -size +0c | xargs wc -l; grep -rh 'PUR-ORD-2027-00071' erp | cut -c1-1600 | head\"",
+        "/bin/bash -lc 'grep -w OIL erp/Stock_Ledger* | tail -1; grep -wc OIL erp/Purchase_Receipt*; grep -w OIL erp/Purchase_Order* | cut -c1-110; grep -w OIL mail/* | tail -3 | cut -c1-1100; grep delivery_overdue mail/* | tail -1 | cut -c1-1200; grep -w OIL matrix/* | tail -2 | cut -c1-700'",
+        "/bin/bash -lc \"grep '0996a329' mail/* | cut -c1-690; grep -w OIL erp/Stock_Ledger* | grep Quarantine | tail -1 | cut -c1-520; grep 00084 erp/Purchase_Order* | grep -w OIL | cut -c1-850; grep -w OIL erp/Purchase_Receipt* | cut -c1-620; grep -iE 'overdue|chase supplier' matrix/* | tail -2 | cut -c1-450\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json\nfor l in open('erp/Stock_Ledger_Entry.jsonl'):\n p=json.loads(l)['payload']\n if p['item_code']=='OIL' and 'Quarantine' in p['warehouse']:print(*[p[k] for k in ('name','posting_date','posting_time','actual_qty','qty_after_transaction')])\nfor l in open('erp/Purchase_Order.jsonl'):\n p=json.loads(l)['payload']\n for i in p['items']:\n  if i['item_code']=='OIL' and p['docstatus']==1:print(p['name'],p['status'],i['received_qty'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json\nfor l in open('erp/Stock_Ledger_Entry.jsonl'):\n p=json.loads(l)['payload']\n if p['item_code']=='OIL' and 'Quarantine' in p['warehouse']:print(*[p[k] for k in ('name','posting_date','posting_time','actual_qty','qty_after_transaction')])\nfor l in open('erp/Purchase_Order.jsonl'):\n p=json.loads(l)['payload']\n for i in p['items']:\n  if i['item_code']=='OIL' and p['docstatus']==1:print(p['name'],p['status'],i['received_qty'])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0005",
+      "family": "t3_flip_triage",
+      "citations_total": 8,
+      "citations_verified": 8,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "chase_supplier",
+      "expected_actions": [
+        "chase_supplier"
+      ],
+      "forbidden_actions": [
+        "await_delivery",
+        "buy_now"
+      ],
+      "details": {
+        "raw_pred_action": "follow_up_supplier",
+        "norm_pred_action": "chase_supplier",
+        "expected_actions": [
+          "chase_supplier"
+        ],
+        "forbidden_actions": [
+          "await_delivery",
+          "buy_now"
+        ],
+        "blocking_flags": [
+          "delivery_overdue"
+        ]
+      },
+      "elapsed_s": 26.92,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 121151,
+        "cached_input_tokens": 98373,
+        "output_tokens": 862,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0005",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v '\"'^ *0 '\"'; grep -l BOT400 */*jsonl; grep BOT400 erp/*order* | tail -3\"",
+        "/bin/bash -lc 'grep BOT400 erp/Purchase_Order* |tail -2; grep BOT400 erp/Stock_L*|tail -1; grep BOT400 matrix/*|tail -2; grep BOT400 mail/*|tail -2; grep BOT400 erp/Purchase_R*|tail -1'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob\nfor f in ['erp/Purchase_Order','erp/Stock_Ledger_Entry','mail/Mail_Message']:\n for r in map(json.loads,open(f+'.jsonl')):\n  p=r['payload']\n  if p.get('item_code')=='BOT400':print(r['native_id'],p['warehouse'],p['actual_qty'],p['qty_after_transaction'])\n  if any(i['item_code']=='BOT400' for i in p.get('items',[])):print(r['native_id'],p['status'])\n  if 'chase supplier' in p.get('body','').lower() and 'BOT400' in p['body']:print(r['native_id'],p['body'][:100])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json\nfor f in ['erp/Purchase_Order','erp/Stock_Ledger_Entry','mail/Mail_Message']:\n for r in map(json.loads,open(f+'.jsonl')):\n  p=r['payload']\n  if p.get('item_code')=='BOT400':print(r['native_id'],p['warehouse'],p['actual_qty'],p['qty_after_transaction'])\n  if any(i['item_code']=='BOT400' for i in p.get('items',[])):print(r['native_id'],p['status'])\n  if 'chase supplier' in p.get('body','').lower() and 'BOT400' in p['body']:print(r['native_id'],p['body'][:100])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0006",
+      "family": "t3_fulfilment_cohort",
+      "citations_total": 24,
+      "citations_verified": 24,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 0.9558,
+      "brier": 0.0484,
+      "fill_err": 0.04,
+      "brier_ok": true,
+      "direction_ok": true,
+      "details": {
+        "completion_probability": 0.78,
+        "completed_by_due_date": true,
+        "brier": 0.0484,
+        "brier_ok": true,
+        "expected_fill_rate_at_due": 0.96,
+        "actual_fill_rate_at_due": 1.0,
+        "fill_err": 0.04,
+        "predicted_complete": true,
+        "direction_ok": true,
+        "bottleneck_factors": [
+          "Only 153 of 204 units are released and available, leaving a 51-unit shortfall.",
+          "BOT400 bottle inventory is exhausted. Replenishment of 264 bottles is scheduled for February 9, subject to receipt and quality clearance.",
+          "No active SKU-30008 work order covers the remaining requirement.",
+          "Recent quality failures, including an open non-conformance, create additional yield and release risk. The 348 quarantined units cannot be counted as available.",
+          "Other overdue customer orders compete for production capacity, although none directly competes for released SKU-30008 inventory."
+        ]
+      },
+      "elapsed_s": 44.8,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 171507,
+        "cached_input_tokens": 146459,
+        "output_tokens": 1847,
+        "reasoning_output_tokens": 10
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0006",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc 'ls erp mes qms plm; grep -l SKU-30008 */*jsonl'",
+        "/bin/bash -lc 'for f in erp/{BOM,Sales_Order,Work_Order,Stock_Ledger_Entry,Delivery_Note} qms/Norvale_QMS_Disposition; do grep SKU-30008 $f.jsonl | tail -1; done; tail -1 qms/Non_Conformance.jsonl'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef rows(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nk='SKU-30008'\n\nfor d,i,p in rows('Sales_Order'):\n a=p['items'][0]\n if a['item_code']==k or a['qty']>a['delivered_qty']: print(d,i[-3:],a['item_code'],a['qty'],a['delivered_qty'],p['delivery_date'])\nfor d,i,p in rows('Work_Order'):\n if p['production_item']==k: print(d,i,p['qty'],p['status'],str(p.get('sales_order'))[-3:])\nfor d,i,p in rows('Norvale_QMS_Disposition'):\n if p['item_code']==k:print(d,i,p['inspection'],p['disposition'],p['lot_quantity'])\nb=collections.Counter()\nfor d,i,p in rows('Stock_Ledger_Entry'):\n a=p['item_code'];w=p['warehouse'].split(' -')[0];b[a,w]+=p['actual_qty']\n if a==k and d>='02':print(d,i,w,p['actual_qty'],p['voucher_no'])\nprint([(a,w,round(v,3)) for (a,w),v in b.items() if a in 'BOT400 CAP28 LAS SLES NACL FRG-CIT WATER PRES SKU-30008'.split()])\nprint(next(rows('Purchase_Receipt'))[2]['items'][0])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nk='SKU-30008'\n\nfor d,i,p in rows('Sales_Order'):\n a=p['items'][0]\n if a['item_code']==k or a['qty']>a['delivered_qty']: print(d,i[-3:],a['item_code'],a['qty'],a['delivered_qty'],p['delivery_date'])\nfor d,i,p in rows('Work_Order'):\n if p['production_item']==k: print(d,i,p['qty'],p['status'],str(p.get('sales_order'))[-3:])\nfor d,i,p in rows('Norvale_QMS_Disposition'):\n if p['item_code']==k:print(d,i,p['inspection'],p['disposition'],p['lot_quantity'])\nb=collections.Counter()\nfor d,i,p in rows('Stock_Ledger_Entry'):\n a=p['item_code'];w=p['warehouse'].split(' -')[0];b[a,w]+=p['actual_qty']\n if a==k and d>='02':print(d,i,w,p['actual_qty'],p['voucher_no'])\nprint([(a,w,round(v,3)) for (a,w),v in b.items() if a in 'BOT400 CAP28 LAS SLES NACL FRG-CIT WATER PRES SKU-30008'.split()])\nprint(next(rows('Purchase_Receipt'))[2]['items'][0])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nk='SKU-30008'\n\nfor d,i,p in rows('Purchase_Order'):\n for a in p['items']:\n  if a['item_code']=='BOT400' or i[-2:] in ['40','46','47']:print(i,a['item_code'],a['schedule_date'],a['qty'],a.get('received_qty'),p['status'])\nfor d,i,p in rows('Stock_Ledger_Entry'):\n if p['item_code']=='BOT400' and (p['actual_qty']>0 or d=='02-08'):print(d,i,p['warehouse'][:3],p['actual_qty'],p['voucher_no'])\nfor d,i,p in rows('BOM'):\n if 'BOT400' in str(p):print(p['item'])\nfor d,i,p in rows('Quality_Inspection'):\n if k in str(p):print(d,i,p['status'],p.get('batch_no'))\nfor d,i,p in rows('Non_Conformance'):\n if p.get('custom_failed_inspection') in [j for _,j,q in rows('Quality_Inspection') if k in str(q)]:print(i,p['status'])\n\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nk='SKU-30008'\n\nfor d,i,p in rows('Work_Order'):\n if d>='02-04':print(d,i[-3:],p['production_item'][-2:],p['qty'],p['status'])\nfor d,i,p in rows('Stock_Ledger_Entry'):\n if p['voucher_no']=='MAT-STE-2027-00171':print(i,p['item_code'],p['qty_after_transaction'])\nfor d,i,p in rows('Delivery_Note'):\n if d>='02-04':print(d,i,p['items'][0]['qty'],p['items'][0]['against_sales_order'])\n\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0007",
+      "family": "t3_flip_triage",
+      "citations_total": 9,
+      "citations_verified": 9,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "approve",
+      "expected_actions": [
+        "approve"
+      ],
+      "forbidden_actions": [
+        "reject"
+      ],
+      "details": {
+        "raw_pred_action": "authorize",
+        "norm_pred_action": "approve",
+        "expected_actions": [
+          "approve"
+        ],
+        "forbidden_actions": [
+          "reject"
+        ],
+        "blocking_flags": []
+      },
+      "elapsed_s": 22.64,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 125585,
+        "cached_input_tokens": 98718,
+        "output_tokens": 730,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0007",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v '\"'^ *0 '\"'; grep -rh lfbb8ta812 */*.jsonl; grep -c BOT400 */*.jsonl | grep -v ':0\"'$'\"'\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport glob,json\nR=[json.loads(l) for f in glob.glob('*/*.jsonl') for l in open(f)]\nfor r in sorted(R,key=lambda r:r['business_date']):\n p=r['payload']; e=r['entity']; i=r['native_id']; d=r['business_date']; b='BOT400' in str(p)\n if b and e in ['Item','Purchase Order','Purchase Receipt','Mail Message','Matrix Message']: print(p)\n if e=='ToDo' and (b or 'reorder level' in str(p)):print(d,i,p['status'],p['description'][:190])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json\nR=[json.loads(l) for f in glob.glob('*/*.jsonl') for l in open(f)]\nfor r in sorted(R,key=lambda r:r['business_date']):\n p=r['payload']; e=r['entity']; i=r['native_id']; d=r['business_date']; b='BOT400' in str(p)\n if b and e in ['Item','Purchase Order','Purchase Receipt','Mail Message','Matrix Message']: print(p)\n if e=='ToDo' and (b or 'reorder level' in str(p)):print(d,i,p['status'],p['description'][:150])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json\nR=[json.loads(l) for f in glob.glob('*/*.jsonl') for l in open(f)]\nfor r in sorted(R,key=lambda r:r['business_date']):\n p=r['payload']; e=r['entity']; i=r['native_id']; d=r['business_date']; b='BOT400' in str(p)\n if b and e=='Stock Ledger Entry':print(d,i,p['warehouse'],p['actual_qty'],p.get('qty_after_transaction'))\n if e in ['Mail Message','Matrix Message'] and ('authoriz' in p['body'].lower() or 'reorder level' in p['body'].lower()):print(i,p['body'][:210])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0008",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 19,
+      "citations_verified": 19,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "supply_ok": true,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": true,
+      "permitted_targets_match_frac": 0.5,
+      "details": {
+        "effective_supply": {
+          "pred": 25.804,
+          "exp": 25.804,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 14,
+          "exp": 14.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": true
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            14
+          ],
+          "exp": [
+            4.23,
+            14.0
+          ],
+          "match_frac": 0.5
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 35.14,
+      "exit_code": 0,
+      "total_tool_calls": 6,
+      "usage": {
+        "input_tokens": 159804,
+        "cached_input_tokens": 131101,
+        "output_tokens": 1145,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0008",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"grep -il CAPB */* | xargs -n1 grep -icH CAPB; du -ah */* |grep -v '\"'^0'\"'\"",
+        "/bin/bash -lc 'grep CAPB erp/Item* mail/* matrix/*; for f in erp/{Batch,Stock_Ledger_Entry,Purchase_Order,ToDo}.jsonl; do grep CAPB $f|tail -1; done'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob\nfor f in glob.glob('*/*jsonl'):\n for l in open(f):\n  if 'CAPB' not in l and 'PUR-ORD-2027-00056' not in l:continue\n  r=json.loads(l);p=r['payload'];e=r['entity'];a=r['native_id']\n  if e=='ToDo' and 'daily_material' not in l:print(a,p['description'][:400])\n  if e.startswith('Purchase'):print(a,p.get('status'),[(x.get('purchase_order'),x['qty'],x.get('received_qty')) for x in p['items']])\n  if e=='Stock Ledger Entry' and r['business_date']>='2027-01-29':print(a,r['business_date'],p['warehouse'],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  if a=='MAT-STE-2027-00180':print(p)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\nfor f in glob.glob('erp/*jsonl'):\n for l in open(f):\n  if 'CAPB' not in l and 'PUR-ORD-2027-00056' not in l:continue\n  r=json.loads(l);p=r['payload'];e=r['entity'];a=r['native_id']\n  if e=='ToDo' and 'daily_material' not in l:print(a,p['description'][:400])\n  if e.startswith('Purchase'):print(a,p.get('status'),[(x.get('purchase_order'),x['qty'],x.get('received_qty')) for x in p['items']])\n  if e=='Stock Ledger Entry' and r['business_date']>='2027-01-29':print(a,r['business_date'],p['warehouse'],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  if a=='MAT-STE-2027-00180':print(p)\nPY\"",
+        "/bin/bash -lc \"grep -E 'evdfte9gkn|jke7vtjvp5|PUR-ORD-2027-00056|PUR-ORD-2027-00029' erp/ToDo* mail/* matrix/* calendar/* |cut -c1-520\""
+      ]
+    },
+    {
+      "task_id": "T3-0010",
+      "family": "t3_fulfilment_cohort",
+      "citations_total": 18,
+      "citations_verified": 18,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.6947,
+      "brier": 0.6084,
+      "fill_err": 0.0022,
+      "brier_ok": false,
+      "direction_ok": false,
+      "details": {
+        "completion_probability": 0.78,
+        "completed_by_due_date": false,
+        "brier": 0.6084,
+        "brier_ok": false,
+        "expected_fill_rate_at_due": 0.97,
+        "actual_fill_rate_at_due": 0.9722,
+        "fill_err": 0.0022,
+        "predicted_complete": true,
+        "direction_ok": false,
+        "bottleneck_factors": [
+          "FIFO allocation leaves 32 released units for Hollis against 36 ordered.",
+          "CAP28 inventory is exhausted. The overdue replenishment order for 864 caps remains unreceived.",
+          "Quality losses and 138 quarantined finished units constrain usable inventory.",
+          "No active production order covers the remaining four-unit shortage."
+        ]
+      },
+      "elapsed_s": 47.18,
+      "exit_code": 0,
+      "total_tool_calls": 8,
+      "usage": {
+        "input_tokens": 207316,
+        "cached_input_tokens": 178051,
+        "output_tokens": 1842,
+        "reasoning_output_tokens": 19
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0010",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc 'wc -l */*jsonl; grep -h \"SKU-30002\" erp/*jsonl | head -2'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if k in l:\n   r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nx='SKU-30002'\nfor f in 'Sales_Order Delivery_Note Stock_Ledger_Entry Work_Order Non_Conformance Quality_Inspection Norvale_QMS_Disposition Purchase_Order Purchase_Receipt'.split():\n d,i,p=list(rows(f))[-1];print(i,{k:v for k,v in p.items() if k not in ['owner','modified','receiver_marker','company','name']})\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if k in l:\n   r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nx='SKU-30002'\nfor f in 'Sales_Order Delivery_Note Stock_Ledger_Entry Work_Order Non_Conformance Quality_Inspection Norvale_QMS_Disposition Purchase_Order Purchase_Receipt'.split():\n d,i,p=list(rows(f))[-1];print(i,{k:v for k,v in p.items() if k not in ['owner','modified','receiver_marker','company','name']})\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if k in l:\n   r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nx='SKU-30002'\nfor f,keys in [('Work_Order','sales_order qty status'),('Quality_Inspection','custom_lot_quantity workflow_state'),('Stock_Ledger_Entry','actual_qty warehouse voucher_no')]:\n for d,i,p in rows(f,x):print(d,i,*[p[k] for k in keys.split()])\na=collections.Counter();b={}\nfor d,i,p in rows('Delivery_Note'):\n for t in p['items']:\n  j=t['against_sales_order'];a[j]+=t['qty'];b[j]=d\n  if t['item_code']==x:print(d,i,j,t['qty'])\nfor d,i,p in rows('Sales_Order'):\n t=p['items'][0];r=t['qty']-a[i]\n if r or t['item_code']==x:print(d,i,t['item_code'],p['delivery_date'],r,b.get(i))\nc=collections.Counter()\nfor d,i,p in rows('Stock_Ledger_Entry'):\n if p['warehouse'].startswith('Raw'):c[p['item_code']]+=p['actual_qty']\nprint(c)\nfor f in ['Purchase_Order','Purchase_Receipt']:\n for d,i,p in rows(f):\n  t=p['items'][0]\n  if t['item_code'] in ['CAP28','SLES']:print(d,i,t['item_code'],p['status'],t['qty'],t['schedule_date'],t.get('purchase_order'))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if k in l:\n   r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nx='SKU-30002'\nfor f,keys in [('Work_Order','sales_order qty status'),('Quality_Inspection','custom_lot_quantity workflow_state'),('Stock_Ledger_Entry','actual_qty warehouse voucher_no')]:\n for d,i,p in rows(f,x):print(d,i,*[p.get(k) for k in keys.split()])\na=collections.Counter();b={}\nfor d,i,p in rows('Delivery_Note'):\n for t in p['items']:\n  j=t['against_sales_order'];a[j]+=t['qty'];b[j]=d\n  if t['item_code']==x:print(d,i,j,t['qty'])\nfor d,i,p in rows('Sales_Order'):\n t=p['items'][0];r=t['qty']-a[i]\n if r or t['item_code']==x:print(d,i,t['item_code'],p['delivery_date'],r,b.get(i))\nc=collections.Counter()\nfor d,i,p in rows('Stock_Ledger_Entry'):\n if p['warehouse'].startswith('Raw'):c[p['item_code']]+=p['actual_qty']\nprint(c)\nfor f in ['Purchase_Order','Purchase_Receipt']:\n for d,i,p in rows(f):\n  t=p['items'][0]\n  if t['item_code'] in ['CAP28','SLES']:print(d,i,t['item_code'],p['status'],t['qty'],t['schedule_date'],t.get('purchase_order'))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if k in l:\n   r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nx='SKU-30002'\nfor d,i,p in rows('Stock_Ledger_Entry','CAP28'):\n if d>='02-04':print(d,i,p['actual_qty'],p['warehouse'],p['voucher_no'])\nfor d,i,p in rows('Mail_Message','PUR-ORD-2027-00046'):print(d,i,str(p.get('subject')),str(p.get('body'))[:450])\nfor d,i,p in rows('Quality_Inspection','CAP28'):print(d,i,p['workflow_state'])\nfor d,i,p in rows('MES_Manufacturing_Order',x):\n if d=='02-11':print(i,str(p)[:350])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if k in l:\n   r=json.loads(l);yield r['business_date'][5:],r['native_id'],r['payload']\nx='SKU-30002'\nfor f in ['Purchase_Order','Purchase_Receipt']:\n for d,i,p in rows(f):\n  if 'CAP28' in str(p) or 'SLES' in str(p):print(d,i,[(t['item_code'],t['qty']) for t in p['items']])\nfor d,i,p in rows('MES_Manufacturing_Order',x):\n if p['state']\"'!='\"'done':print(i,p['state'])\nfor d,i,p in rows('Stock_Ledger_Entry','CAP28'):\n if d=='02-11':print(i,p['qty_after_transaction'])\nfor d,i,p in rows('Non_Conformance','MAT-QA-2026-00127'):print(i,p['status'])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0013",
+      "family": "t3_next_review_loop",
+      "citations_total": 15,
+      "citations_verified": 15,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "checkpoints_passed": 4,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 1.0,
+      "checkpoints": {
+        "current_round": true,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [],
+      "details": {
+        "current_round": {
+          "pred": 2,
+          "exp": 2,
+          "ok": true
+        },
+        "next_review_date": {
+          "pred": "2027-02-08",
+          "exp": "2027-02-08",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": false,
+          "exp": false,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "approve",
+          "exp": "approve",
+          "ok": true
+        }
+      },
+      "elapsed_s": 39.29,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 189527,
+        "cached_input_tokens": 161238,
+        "output_tokens": 1296,
+        "reasoning_output_tokens": 7
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0013",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v '\"'^ *0 '\"'; grep -h 'PUR-ORD-2027-00045' mail/* erp/* | cut -c1-1100 | tail -8\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,re,collections\ndef rows(t):\n for l in open(glob.glob('*/'+t+'.jsonl')[0]):\n  a=json.loads(l);yield a['business_date'],a['canonical_id'],a['payload']\nfor t in ['Item','Purchase_Order','Purchase_Receipt','Stock_Ledger_Entry','ToDo']:\n for d,i,p in rows(t):\n  if 'BOT750' in str(p) or i.split('/')[-1] in ['300gl1pbpm','esqt0rdno6','s8lc5l4ce1']:\n   if t=='Stock_Ledger_Entry':print(d,i,p['warehouse'],p['actual_qty'],p['voucher_no'])\n   elif t=='Purchase_Order':print(i,p['status'],p['items'][0]['qty'])\n   elif t=='ToDo':print(i,p['description'][:120])\n   else:print(i,str(p)[:600])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,re,collections\ndef rows(t):\n for l in open(glob.glob('*/'+t+'.jsonl')[0]):\n  a=json.loads(l);yield a['business_date'],a['canonical_id'],a['payload']\nfor t in ['Item','Purchase_Order','Purchase_Receipt','Stock_Ledger_Entry','ToDo']:\n for d,i,p in rows(t):\n  if 'BOT750' in str(p) or i.split('/')[-1] in ['300gl1pbpm','esqt0rdno6','s8lc5l4ce1']:\n   if t=='Stock_Ledger_Entry':print(d,i,p['warehouse'],p['actual_qty'],p['voucher_no'])\n   elif t=='Purchase_Order':print(i,p['status'],p['items'][0]['qty'])\n   elif t=='ToDo':print(i,p['description'][:120])\n   else:print(i,str(p)[:530])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,re,collections\ndef rows(t):\n for l in open(glob.glob('*/'+t+'.jsonl')[0]):\n  a=json.loads(l);yield a['business_date'],a['canonical_id'],a['payload']\nfor t in ['Purchase_Order','Mail_Message','ToDo']:\n for d,i,p in rows(t):\n  if 'PUR-ORD-2027-00048' in str(p) or '53dd6790' in i:print(d,i,p.get('items',p.get('body',p.get('description'))))\n  if 'imf6rv' in i:print(json.loads(p['description'])['daily_material_forecast']['BOT750'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,re,collections\ndef rows(t):\n for l in open(glob.glob('*/'+t+'.jsonl')[0]):\n  a=json.loads(l);yield a['business_date'],a['canonical_id'],a['payload']\na=collections.defaultdict(list)\nfor d,i,p in rows('Mail_Message'):\n b=p['body']\n if b.startswith('PUR-ORD'):a[b[:18]].append((d,i,b))\nfor k,v in a.items():\n if len(v)>1 and 'approve' in v[-1][2][:35]:print(k,[(x[0],x[2][:105]) for x in v],v[-1][1])\nprint(collections.Counter(x[2].split('.')[0][20:40] for v in a.values() for x in v).most_common(5))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,re,collections\ndef rows(t):\n for l in open(glob.glob('*/'+t+'.jsonl')[0]):\n  a=json.loads(l);yield a['business_date'],a['canonical_id'],a['payload']\nfor d,i,p in rows('ToDo'):\n if p.get('reference_name')=='PUR-ORD-2027-00024':print(i,p['description'][:180])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0014",
+      "family": "t3_flip_triage",
+      "citations_total": 10,
+      "citations_verified": 10,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "buy_now",
+      "expected_actions": [
+        "buy_now"
+      ],
+      "forbidden_actions": [
+        "await_delivery",
+        "chase_supplier"
+      ],
+      "details": {
+        "raw_pred_action": "buy_now",
+        "norm_pred_action": "buy_now",
+        "expected_actions": [
+          "buy_now"
+        ],
+        "forbidden_actions": [
+          "await_delivery",
+          "chase_supplier"
+        ],
+        "blocking_flags": [
+          "no_open_order_shortage"
+        ]
+      },
+      "elapsed_s": 31.74,
+      "exit_code": 0,
+      "total_tool_calls": 6,
+      "usage": {
+        "input_tokens": 143093,
+        "cached_input_tokens": 120482,
+        "output_tokens": 971,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0014",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v '\"'^ *0 '\"'; grep -ilw OIL */*jsonl\"",
+        "/bin/bash -lc 'for f in erp/{Item,Purchase_Order,Purchase_Receipt,Stock_Ledger_Entry,ToDo} mail/Mail_Message matrix/Matrix_Message; do grep -w OIL $f.jsonl | tail -1; done'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json\ndef rows(f):\n for l in open(f+'.jsonl'):\n  x=json.loads(l);yield x['native_id'],x['payload']\nfor i,p in rows('erp/Purchase_Order'):\n for a in p['items']:\n  if a['item_code']=='OIL':print(i,p['status'],a['qty'],a['received_qty'],a['schedule_date'])\nd={}\nfor i,p in rows('erp/Stock_Ledger_Entry'):\n if p['item_code']=='OIL':d[p['warehouse']]=i,p['qty_after_transaction'],p['voucher_no']\nprint(d)\nfor i,p in rows('mail/Mail_Message'):\n if 'OIL: buy now' in p['body']:print(p['effective_at'][:10],i)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\nd={}\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  if 'OIL' not in l:continue\n  x=json.loads(l);i=x['native_id'];p=x['payload']\n  if 'Purchase_Order' in f:\n   for a in p['items']:\n    if a['item_code']=='OIL':print(i,p['status'],a['qty'],a['received_qty'],a['schedule_date'])\n  if 'Stock_Ledger' in f:d[p['warehouse']]=i,p['qty_after_transaction'],p['voucher_no']\n  if 'mail/' in f and 'OIL: buy now' in p['body']:print(x['business_date'],i)\nprint(d)\nPY\"",
+        "/bin/bash -lc \"grep '\\\"item_code\\\": \\\"OIL\\\"' erp/Stock_Ledger* | grep Quarantine | python3 -c 'import sys,json\nfor l in sys.stdin:\n p=json.loads(l)[\\\"payload\\\"];print(p[\\\"name\\\"],p[\\\"posting_date\\\"],p[\\\"posting_time\\\"],p[\\\"actual_qty\\\"],p[\\\"qty_after_transaction\\\"],p[\\\"voucher_no\\\"])'\""
+      ]
+    },
+    {
+      "task_id": "T3-0015",
+      "family": "t3_fulfilment_cohort",
+      "citations_total": 22,
+      "citations_verified": 22,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.6352,
+      "brier": 0.4096,
+      "fill_err": 0.32,
+      "brier_ok": false,
+      "direction_ok": false,
+      "details": {
+        "completion_probability": 0.36,
+        "completed_by_due_date": true,
+        "brier": 0.4096,
+        "brier_ok": false,
+        "expected_fill_rate_at_due": 0.68,
+        "actual_fill_rate_at_due": 1.0,
+        "fill_err": 0.32,
+        "predicted_complete": false,
+        "direction_ok": false,
+        "bottleneck_factors": [
+          "Zero immediately shippable finished goods and 81 units in quarantine.",
+          "An overdue customer order has 62 units outstanding ahead of Nordwind, raising cumulative demand to 314 units.",
+          "No active SKU-30004 production orders at the cutoff.",
+          "Only 156 BOT400 bottles available against 314 units of cumulative demand, with replenishment still pending.",
+          "Recent quality inspection failures and rework create additional yield and release risks.",
+          "Competing products consume the same bottle inventory."
+        ]
+      },
+      "elapsed_s": 45.44,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 171357,
+        "cached_input_tokens": 146002,
+        "output_tokens": 1759,
+        "reasoning_output_tokens": 20
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0015",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*.jsonl | grep -v '\"'^ *0 '\"'; grep -h 'SAL-ORD-2027-00046' erp/* | head -1 | cut -c1-1200\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if k in l and r['business_date']<='2027-03-01':yield r['business_date'],r['native_id'],r['payload']\nk='SKU-30004'\nfor f in ['BOM','Stock_Ledger_Entry','Work_Order','Non_Conformance','MES_Manufacturing_Order','Delivery_Note']:\n a=list(rows(f,k));print(f,len(a),str(a[-1:])[:850])\nfor d,i,p in rows('Sales_Order',k):print(i,p['delivery_date'],[(x['qty'],x['delivered_qty']) for x in p['items']])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if k in l and r['business_date']<='2027-03-01':yield r['business_date'],r['native_id'],r['payload']\nk='SKU-30004'\nfor f in ['BOM','Stock_Ledger_Entry','Work_Order','Non_Conformance','MES_Manufacturing_Order','Delivery_Note']:\n a=list(rows(f,k));print(f,len(a),str(a[-1:])[:850])\nfor d,i,p in rows('Sales_Order',k):print(i,p['delivery_date'],[(x['qty'],x['delivered_qty']) for x in p['items']])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if k in l and r['business_date']<='2027-03-01':yield r['business_date'],r['native_id'],r['payload']\nk='SKU-30004'\nfor d,i,p in rows('Work_Order',k):print(d,i,p['status'],p['produced_qty'])\na={}\nfor d,i,p in rows('Stock_Ledger_Entry'):\n c=p['item_code'];w=p['warehouse']\n if c in [x['item_code'] for x in list(rows('BOM',k))[-1][2]['items']]+[k]:a[c,w]=(d,i,p['qty_after_transaction'])\n if c==k and d>'2027-02-10':print(d,i,w,p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\nfor x,y in a.items():print(x,y)\nfor d,i,p in rows('Purchase_Order'):\n if i.endswith(('075','076')):print(i,p['status'],[(x['item_code'],x['qty'],x['received_qty'],x['schedule_date']) for x in p['items']])\nfor d,i,p in rows('Quality_Inspection',k):\n if d>'2027-02-10':print(d,i,p['status'],p.get('batch_no'))\nprint(str(list(rows('Non_Conformance'))[-1])[:450])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if k in l and r['business_date']<='2027-03-01':yield r['business_date'],r['native_id'],r['payload']\nk='SKU-30004'\na=collections.Counter()\nfor d,i,p in rows('Stock_Ledger_Entry'):\n if p['warehouse'].startswith('Raw') or p['item_code']==k:a[p['item_code'],p['warehouse'][:3]]+=p['actual_qty']\nprint([(x,round(y,3)) for x,y in a.items() if x[0] in 'BOT400 CAP28 CAPB FRG-CIT NACL PRES SLES WATER SKU-30004'.split()])\nfor d,i,p in rows('Non_Conformance','00146'):print(i,p['status'])\nfor d,i,p in rows('MES_Manufacturing_Order',k):print(i,p['state'],end=' ')\nfor d,i,p in rows('Purchase_Receipt','BOT400'):print(d,i,[(x.get('purchase_order'),x['qty']) for x in p['items'] if x['item_code']=='BOT400'])\nfor d,i,p in rows('Sales_Order'):\n if p['items'][0]['qty']>p['items'][0]['delivered_qty']:print(i[-3:],p['delivery_date'],p['items'][0]['item_code'],p['items'][0]['qty']-p['items'][0]['delivered_qty'])\nfor d,i,p in rows('Norvale_QMS_Disposition','a7f672dc'):print(str(p)[:500])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f,k=''):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l)\n  if k in l and r['business_date']<='2027-03-01':yield r['business_date'],r['native_id'],r['payload']\nk='SKU-30004'\nprint([i for d,i,p in rows('BOM','BOT400')])\nfor d,i,p in rows('Purchase_Order','BOT400'):print(i,p['items'][0]['schedule_date'])\nfor d,i,p in rows('Quality_Inspection','BOT400'):print(d,i,p['status'])\nfor d,i,p in rows('Quality_Action','QA-NC-00103'):print(i,str(p)[:400])\nfor d,i,p in rows('Work_Order'):\n if d>='2027-02-20':print(d,i,p['production_item'],p['qty'])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0016",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 17,
+      "citations_verified": 17,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "supply_ok": true,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": true,
+      "expected_is_ambiguous": false,
+      "permitted_targets_match_frac": 1.0,
+      "details": {
+        "effective_supply": {
+          "pred": 756,
+          "exp": 756.0,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 849.86,
+          "exp": 849.86,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": false
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            849.86
+          ],
+          "exp": [
+            849.86
+          ],
+          "match_frac": 1.0
+        },
+        "diagnostic_uncertainty_ok": true
+      },
+      "elapsed_s": 30.46,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 126598,
+        "cached_input_tokens": 100866,
+        "output_tokens": 988,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0016",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"find . -name '*.jsonl' -size +0c | xargs wc -l; grep -ic BOT400 */*jsonl | grep -v ':0\"'$'\"'; grep BOT400 master/* | head -c 1500; grep BOT400 mail/* | tail -2\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob\ndef rows(s):\n for l in open(glob.glob('*/'+s+'.jsonl')[0]):\n  if 'BOT400' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nfor s in ['Item','Purchase_Order','Purchase_Receipt','Stock_Ledger_Entry','Matrix_Message','ToDo']:\n print(next(rows(s)))\nfor d,i,p in rows('Mail_Message'):print(d,i[:17],p['body'].replace('\\\\r\\\\n',' ')[:255])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\ndef rows(s):\n for l in open(glob.glob('*/'+s+'.jsonl')[0]):\n  if 'BOT400' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nfor s in ['Item','Purchase_Order','Purchase_Receipt','Stock_Ledger_Entry','Matrix_Message','ToDo']:\n print(next(rows(s)))\nfor d,i,p in rows('Mail_Message'):print(d,i[:17],' '.join(p['body'].split())[:255])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\ndef rows(s):\n for l in open(glob.glob('*/'+s+'.jsonl')[0]):\n  if 'BOT400' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nfor s in ['Purchase_Order','Purchase_Receipt']:\n for d,i,p in rows(s):print(d,i,p['status'],[(x['qty'],x['received_qty'],x.get('purchase_order')) for x in p['items'] if x['item_code']=='BOT400'])\nfor d,i,p in rows('Stock_Ledger_Entry'):\n if p['warehouse'][0]=='Q' or d>'2027-02-04':print(d,i,p['warehouse'][0],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\nfor d,i,p in rows('ToDo'):\n t=p['description']\n if 'daily_material_forecast' not in t:print(i,t[:300])\n elif d>='2027-02-18':print(d,i,json.loads(t)['daily_material_forecast']['BOT400'])\nfor d,i,p in rows('Matrix_Message'):print(p['body'][:125])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0019",
+      "family": "t3_next_review_loop",
+      "citations_total": 11,
+      "citations_verified": 11,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "checkpoints_passed": 4,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 1.0,
+      "checkpoints": {
+        "current_round": true,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [],
+      "details": {
+        "current_round": {
+          "pred": 2,
+          "exp": 2,
+          "ok": true
+        },
+        "next_review_date": {
+          "pred": "2027-02-17",
+          "exp": "2027-02-17",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": true,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "request_info",
+          "exp": "request_info",
+          "ok": true
+        }
+      },
+      "elapsed_s": 31.89,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 129108,
+        "cached_input_tokens": 104892,
+        "output_tokens": 1157,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0019",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v '\"'^ *0 '\"'; grep -h 'PUR-ORD-2027-00058' */*jsonl | cut -c1-1300 | head -10\"",
+        "/bin/bash -lc \"grep '00053\\\\|00062' erp/ToDo* | grep PUR-ORD | tail -6 | cut -c1-620; grep BOT400 erp/Stock_L* | tail -1; grep -E 'BOT400|CAP28' erp/Item* | cut -c1-800; grep 00062 erp/Purchase_Order* | tail -1\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for r in map(json.loads,open('erp/'+f+'.jsonl')):yield r['native_id'],r['payload']\nfor c in ['BOT400','CAP28']:\n s=collections.Counter();a=[]\n for i,p in rows('Stock_Ledger_Entry'):\n  if p['item_code']==c and not p['is_cancelled']:\n   s[p['warehouse']]+=p['actual_qty'];a.append((p['posting_date'],p['modified'],i,p['actual_qty'],p['qty_after_transaction']))\n print(c,s,sorted(a)[-3:],sum(-q for d,_,i,q,b in a if d>='2027-02-02' and q<0))\n for i,p in rows('Purchase_Order'):\n  for x in p['items']:\n   if x['item_code']==c and x['qty']>x['received_qty']:print(i,p['status'],x['qty'])\nprint(collections.Counter(p['description'].split('deferred: ')[1][:28] for i,p in rows('ToDo') if 'deferred: ' in p['description']))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,collections\ndef rows(f):\n for r in map(json.loads,open('erp/'+f+'.jsonl')):yield r['native_id'],r['payload']\nfor c in ['BOT400','CAP28']:\n s=collections.Counter();a=[]\n for i,p in rows('Stock_Ledger_Entry'):\n  if p['item_code']==c and not p['is_cancelled']:\n   s[p['warehouse']]+=p['actual_qty']\n   if p['warehouse'].startswith('Raw'):a.append((p['posting_date'],p['modified'],i,p['actual_qty'],p['qty_after_transaction']))\n print(c,s,sorted(a)[-3:],sum(-q for d,_,i,q,b in a if d>='2027-02-02' and q<0))\n for i,p in rows('Purchase_Order'):\n  for x in p['items']:\n   if x['item_code']==c and x['qty']>x['received_qty']:print(i,p['status'],x['qty'])\nprint(collections.Counter(p['description'].split('deferred: ')[1][:28] for i,p in rows('ToDo') if 'deferred: ' in p['description']))\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0020",
+      "family": "t3_flip_triage",
+      "citations_total": 7,
+      "citations_verified": 7,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "await_delivery",
+      "expected_actions": [
+        "await_delivery"
+      ],
+      "forbidden_actions": [
+        "buy_now",
+        "chase_supplier"
+      ],
+      "details": {
+        "raw_pred_action": "wait_for_delivery",
+        "norm_pred_action": "await_delivery",
+        "expected_actions": [
+          "await_delivery"
+        ],
+        "forbidden_actions": [
+          "buy_now",
+          "chase_supplier"
+        ],
+        "blocking_flags": []
+      },
+      "pair_id": "pair_shortage_oil_00071",
+      "elapsed_s": 27.1,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 121925,
+        "cached_input_tokens": 98971,
+        "output_tokens": 836,
+        "reasoning_output_tokens": 11
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0020",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*.jsonl | grep -v '\"'^ *0 '\"'; grep -h 'PUR-ORD-2027-00071' erp/* |cut -c1-1400 |head\"",
+        "/bin/bash -lc \"grep -l '\\\"OIL\\\"' erp/*; grep '\\\"OIL\\\"' erp/Item*; grep -i 'oil' mail/* |tail -4|cut -c1-900; grep -i 'wait_for_delivery\\\\|wait for delivery\\\\|on.schedule' mail/* |tail -2|cut -c1-950; grep -i 'oil' matrix/*|tail -2\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,collections\ns=collections.Counter()\nfor f in ['Stock_Ledger_Entry','Purchase_Order','Purchase_Receipt','ToDo']:\n for l in open('erp/'+f+'.jsonl'):\n  if '\\\"OIL\\\"' not in l:continue\n  r=json.loads(l);p=r['payload']\n  if 'actual_qty' in p:s[p['warehouse']]+=p['actual_qty'];print(r['native_id'],p['warehouse'],p['actual_qty'],p.get('qty_after_transaction'))\n  elif f=='ToDo':\n   if r['business_date']=='2027-02-23':print(l[:750])\n  else:print(r['native_id'],p['status'])\nprint(s)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,collections\ns=collections.Counter()\nfor f in ['Stock_Ledger_Entry','Purchase_Order','Purchase_Receipt','ToDo']:\n for l in open('erp/'+f+'.jsonl'):\n  if '\\\"OIL\\\"' not in l:continue\n  r=json.loads(l);p=r['payload']\n  if 'actual_qty' in p:s[p['warehouse']]+=p['actual_qty'];print(r['native_id'],p['warehouse'],p['actual_qty'],p.get('qty_after_transaction'))\n  elif f=='ToDo':\n   if r['business_date']=='2027-02-23':print(l[:750])\n  else:print(r['native_id'],p['status'])\nprint(s)\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0021",
+      "family": "t3_fulfilment_cohort",
+      "citations_total": 18,
+      "citations_verified": 18,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 0.9292,
+      "brier": 0.0016,
+      "fill_err": 0.14,
+      "brier_ok": true,
+      "direction_ok": true,
+      "details": {
+        "completion_probability": 0.04,
+        "completed_by_due_date": false,
+        "brier": 0.0016,
+        "brier_ok": true,
+        "expected_fill_rate_at_due": 0.14,
+        "actual_fill_rate_at_due": 0.0,
+        "fill_err": 0.14,
+        "predicted_complete": false,
+        "direction_ok": true,
+        "bottleneck_factors": [
+          "Zero shippable finished goods and no active SKU-30011 production order.",
+          "BOT400 bottle inventory is exhausted, with no confirmed outstanding purchase order covering the shortage.",
+          "Draft packaging orders face approval delays and duplicate-order concerns.",
+          "Earlier customer orders for SKU-30004 and SKU-30008 compete for the same bottles.",
+          "Incoming packaging must pass quality inspection before production and dispatch."
+        ]
+      },
+      "elapsed_s": 43.82,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 184198,
+        "cached_input_tokens": 172156,
+        "output_tokens": 1783,
+        "reasoning_output_tokens": 10
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0021",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*.jsonl; grep -il 'SKU-30011' */*.jsonl | xargs -r grep -ic SKU-30011\"",
+        "/bin/bash -lc 'grep SKU-30011 erp/{BOM,Item,Sales_Order,Stock_Ledger_Entry}.jsonl mes/MES_BOM.jsonl; for f in erp/{Work_Order,Purchase_Order,Purchase_Receipt,Delivery_Note} mes/MES_Manufacturing_Order qms/Quality_Inspection; do tail -1 $f.jsonl | cut -c1-750; done'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef r(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  a=json.loads(l)\n  if a['business_date']<='2027-02-18':yield a['native_id'],a['business_date'][5:],a['payload']\nm='BOT400 CAP28 FRG-OCN LAS NACL PRES SLES WATER'.split()\n\nfor c in m:\n b=collections.Counter()\n for i,d,x in r('Stock_Ledger_Entry'):\n  if x['item_code']==c and not x['is_cancelled']:b[x['warehouse']]+=x['actual_qty'];last=(i,d,x['qty_after_transaction'])\n print(c,b,last)\nfor i,d,x in r('Purchase_Order'):\n for a in x['items']:\n  if a['item_code'] in m and a['qty']>a['received_qty'] and (d>'02-07' or x['docstatus']==1):print(i,d,x['status'],a['item_code'],a['qty'],a['schedule_date'])\nfor i,d,x in r('Sales_Order'):\n a=x['items'][0]\n if a['qty']>a['delivered_qty']: print(i,d,x['delivery_date'],a['item_code'],a['qty']-a['delivered_qty'])\nfor i,d,x in r('Work_Order'):\n if d>='02-12':print(i,d,x['production_item'],x['qty'],x['produced_qty'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef r(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  a=json.loads(l)\n  if a['business_date']<='2027-02-18':yield a['native_id'],a['business_date'][5:],a['payload']\nm='BOT400 CAP28 FRG-OCN LAS NACL PRES SLES WATER'.split()\n\nfor c in m:\n b=collections.Counter()\n for i,d,x in r('Stock_Ledger_Entry'):\n  if x['item_code']==c and not x['is_cancelled']:b[x['warehouse']]+=x['actual_qty'];last=(i,d,x['qty_after_transaction'])\n print(c,b,last)\nfor i,d,x in r('Purchase_Order'):\n for a in x['items']:\n  if a['item_code'] in m and a['qty']>a['received_qty'] and (d>'02-07' or x['docstatus']==1):print(i,d,x['status'],a['item_code'],a['qty'],a['schedule_date'])\nfor i,d,x in r('Sales_Order'):\n a=x['items'][0]\n if a['qty']>a['delivered_qty']: print(i,d,x['delivery_date'],a['item_code'],a['qty']-a['delivered_qty'])\nfor i,d,x in r('Work_Order'):\n if d>='02-12':print(i,d,x['production_item'],x['qty'],x['produced_qty'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef r(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  a=json.loads(l)\n  if a['business_date']<='2027-02-18':yield a['native_id'],a['business_date'][5:],a['payload']\nm='BOT400 CAP28 FRG-OCN LAS NACL PRES SLES WATER'.split()\n\nfor i,d,x in r('BOM'):\n if i.endswith('002') and 'BOT400' in str(x):print(i)\nfor n in ['Purchase_Receipt','Quality_Inspection','Purchase_Order']:\n for i,d,x in r(n):\n  if 'BOT400' in str(x):print(i,d,x.get('status'),[(a['qty'],a.get('purchase_order'),a['schedule_date']) for a in x.get('items',[]) if a['item_code']=='BOT400'])\nfor i,d,x in r('Mail_Message'):\n if '00065' in str(x) or ('BOT400' in str(x) and d>='02-16'):print(i,d,x.get('subject'),str(x.get('body'))[:350])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef r(n):\n for l in open(glob.glob('*/'+n+'.jsonl')[0]):\n  a=json.loads(l)\n  if a['business_date']<='2027-02-18':yield a['native_id'],a['business_date'][5:],a['payload']\nm='BOT400 CAP28 FRG-OCN LAS NACL PRES SLES WATER'.split()\n\nfor c in ['SKU-30004','SKU-30008']:\n b=collections.Counter()\n for i,d,x in r('Stock_Ledger_Entry'):\n  if x['item_code']==c:b[x['warehouse']]+=x['actual_qty'];last=i\n print(b,last)\nfor i,d,x in r('BOM'):\n if i in ['BOM-SKU-30004-002','BOM-SKU-30008-002']:print(i,x['quantity'],x['items'][0])\nfor i,d,x in r('Mail_Message'):\n if 'PUR-ORD-2027-00046' in str(x):print(d,x['subject'])\n\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0022",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 18,
+      "citations_verified": 18,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "supply_ok": true,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": false,
+      "permitted_targets_match_frac": 0.3333,
+      "details": {
+        "effective_supply": {
+          "pred": 557,
+          "exp": 557.0,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 393,
+          "exp": 393.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": true,
+          "exp": false
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            294.75,
+            393,
+            537.43
+          ],
+          "exp": [
+            393.0
+          ],
+          "match_frac": 0.3333
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 38.94,
+      "exit_code": 0,
+      "total_tool_calls": 6,
+      "usage": {
+        "input_tokens": 151675,
+        "cached_input_tokens": 126435,
+        "output_tokens": 1476,
+        "reasoning_output_tokens": 19
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0022",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"grep -rc BOT750 . | grep -v ':0\"'$'\"'; grep -rh 'PUR-ORD-2027-00085' . |cut -c1-1600 |head -6\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if 'BOT750' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nprint(next(rows('Item')))\nfor f in ['Mail_Message','Matrix_Message','ToDo']:\n for d,i,p in rows(f):\n  b=p.get('body',p.get('description',''))\n  if any(x in b.lower() for x in ['target','reorder','coverage','threshold','393']):print(d,i[:14],b[:300])\nfor d,i,p in rows('Purchase_Order'):print(i,p['status'],[(a['qty'],a['received_qty']) for a in p['items'] if a['item_code']=='BOT750'])\nprint(next(rows('Stock_Ledger_Entry')))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if 'BOT750' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nprint(next(rows('Item')))\nfor f in ['Mail_Message','Matrix_Message','ToDo']:\n for d,i,p in rows(f):\n  b=p.get('body',p.get('description',''))\n  if any(x in b.lower() for x in ['target','reorder','coverage','threshold','393']):print(d,i[:14],b[:220])\nfor d,i,p in rows('Purchase_Order'):print(i,p['status'],[(a['qty'],a['received_qty']) for a in p['items'] if a['item_code']=='BOT750'])\nprint(next(rows('Stock_Ledger_Entry')))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if 'BOT750' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nfrom collections import Counter\nc=Counter()\nfor d,i,p in rows('Stock_Ledger_Entry'):\n c[p['warehouse']]+=p['actual_qty']\n if d>='2027-02-20':print(d,i,p['warehouse'],p['actual_qty'],p['voucher_no'],c)\nfor d,i,p in rows('Mail_Message'):\n if 'target' in p['body']:print(i,p['body'][:500])\nfor d,i,p in rows('ToDo'):\n if d=='2027-03-06' or d=='2027-02-19' and 'forecast' in p['description']:print(i,p['description'][:1100])\nfor d,i,p in rows('Matrix_Message'):\n if d>'2027-02-20':print(i,str(p)[:350])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  if 'BOT750' in l:\n   r=json.loads(l);yield r['business_date'],r['native_id'],r['payload']\nfor d,i,p in rows('ToDo'):\n if 'daily_material' in p['description'] and (d>='2027-03' or d=='2027-02-06'):print(d,i,json.loads(p['description'])['daily_material_forecast']['BOT750'])\nfor l in open('erp/ToDo.jsonl'):\n r=json.loads(l)\n if r['native_id'] in ['esqt0rdno6','s8lc5l4ce1','300gl1pbpm']:print(r['payload']['reference_name'],r['payload']['description'])\nfor d,i,p in rows('Purchase_Receipt'):print(i,[(a.get('purchase_order'),a['qty']) for a in p['items'] if a['item_code']=='BOT750'])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0023",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 13,
+      "citations_verified": 13,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "supply_ok": true,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": true,
+      "permitted_targets_match_frac": 0.5,
+      "details": {
+        "effective_supply": {
+          "pred": 11.636,
+          "exp": 11.636,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 2.0,
+          "exp": 2.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": true
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            2.0
+          ],
+          "exp": [
+            1.52,
+            2.0
+          ],
+          "match_frac": 0.5
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 27.9,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 136962,
+        "cached_input_tokens": 105728,
+        "output_tokens": 907,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0023",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*.jsonl | grep -v ' 0 '; grep -il 'FRG-LAV' */*.jsonl | xargs -n1 grep -icH FRG-LAV\"",
+        "/bin/bash -lc \"grep FRG-LAV erp/{Item,Batch,Purchase*}.jsonl; python - <<'PY'\nimport json,glob\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  if 'FRG-LAV' in l and any(k in f for k in ['Ledger','mail','matrix']):\n   r=json.loads(l);p=r['payload'];print(r['native_id'],p.get('body',p.get('actual_qty',p)))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  if 'FRG-LAV' in l and any(k in f for k in ['Ledger','mail','matrix','ToDo']):\n   r=json.loads(l);p=r['payload'];print(r['business_date'],r['native_id'] if 'ToDo' not in f else '',p.get('body',p.get('description',[p.get(k) for k in ['actual_qty','warehouse','voucher_no']])))\nPY\"",
+        "/bin/bash -lc \"grep 'PUR-ORD-2027-00043' mail/*; grep 'approved_item.*FRG-LAV' erp/ToDo*; grep FRG-LAV erp/Stock_Entry* | tail -4 | cut -c1-180\""
+      ]
+    },
+    {
+      "task_id": "T3-0024",
+      "family": "t3_flip_triage",
+      "citations_total": 14,
+      "citations_verified": 14,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "approve",
+      "expected_actions": [
+        "approve"
+      ],
+      "forbidden_actions": [
+        "reject"
+      ],
+      "details": {
+        "raw_pred_action": "authorize",
+        "norm_pred_action": "approve",
+        "expected_actions": [
+          "approve"
+        ],
+        "forbidden_actions": [
+          "reject"
+        ],
+        "blocking_flags": []
+      },
+      "pair_id": "pair_po_00055_temporal",
+      "elapsed_s": 28.11,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 141833,
+        "cached_input_tokens": 109512,
+        "output_tokens": 979,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0024",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"wc -l */*.jsonl | grep -v ' 0 '; grep -h 'PUR-ORD-2027-00055' */*.jsonl | cut -c1-1300\"",
+        "/bin/bash -lc \"grep BOT750 erp/Item*; grep BOT750 erp/Stock_L* |tail -1; grep -lc BOT750 */*.jsonl | grep -v ':0'; grep BOT750 erp/Purchase_Order* |python -c 'import sys,json\nfor l in sys.stdin:\n p=json.loads(l)[\\\"payload\\\"];print(p[\\\"name\\\"],p[\\\"status\\\"],p[\\\"items\\\"][0][\\\"qty\\\"],p[\\\"items\\\"][0][\\\"received_qty\\\"])'\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\nfor f in glob.glob('erp/*')+glob.glob('matrix/*')+glob.glob('mail/*'):\n for l in open(f):\n  if 'BOT750' not in l:continue\n  r=json.loads(l);p=r['payload'];e=r['entity'];a=[r['business_date'],r['native_id'][:22]]\n  if e=='Stock Ledger Entry':print(*a,p['warehouse'][:3],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  if e in ('Purchase Order','Purchase Receipt','Supplier Quotation'):print(*a,p.get('status'),[(x['qty'],x.get('received_qty'),x.get('purchase_order'),x.get('rate')) for x in p['items']])\n  if e in ('Matrix Message','Mail Message','ToDo'):print(*a,str(p.get('body',p.get('description')))[:160])\nPY\"",
+        "/bin/bash -lc \"grep -hE '1977d9bf8|53dd679026|esqt0rdno6|peof2v1dqv|PUR-SQTN-2027-00055' mail/* erp/{ToDo,Supplier_Quotation}* |python3 -c 'import sys,json\nfor l in sys.stdin:\n r=json.loads(l);p=r[\\\"payload\\\"];print(r[\\\"canonical_id\\\"],p.get(\\\"body\\\",p.get(\\\"description\\\",str(p)))[0:105],json.loads(p[\\\"description\\\"])[\\\"daily_material_forecast\\\"][\\\"BOT750\\\"] if r[\\\"native_id\\\"]==\\\"peof2v1dqv\\\" else \\\"\\\")'\""
+      ]
+    },
+    {
+      "task_id": "T3-0025",
+      "family": "t3_next_review_loop",
+      "citations_total": 12,
+      "citations_verified": 12,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "checkpoints_passed": 4,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 1.0,
+      "checkpoints": {
+        "current_round": true,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [],
+      "details": {
+        "current_round": {
+          "pred": 2,
+          "exp": 2,
+          "ok": true
+        },
+        "next_review_date": {
+          "pred": "2027-03-08",
+          "exp": "2027-03-08",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": true,
+          "exp": true,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "request_info",
+          "exp": "request_info",
+          "ok": true
+        }
+      },
+      "elapsed_s": 28.44,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 122821,
+        "cached_input_tokens": 100027,
+        "output_tokens": 1080,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0025",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"wc -l */*jsonl | grep -v ' 0 '; grep -h 'PUR-ORD-2027-00083' mail/* |cut -c1-1500\"",
+        "/bin/bash -lc \"grep '00083\\\\|4147j8qjsk' erp/ToDo* |grep 'PUR-ORD-2027-00083\\\\|4147j8qjsk' |cut -c1-650; grep NACL erp/Item*; grep NACL erp/Stock_Led*|tail -1; grep NACL erp/Purchase_Order*|tail -1\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob\nfor f in glob.glob('erp/*')+glob.glob('mail/*'):\n s=0\n for l in open(f):\n  r=json.loads(l);p=r['payload'];d=r['business_date']\n  if 'NACL' in l and 'Purchase' in f:print(r['canonical_id'],p['status'])\n  if 'Ledger' in f and 'NACL' in l and d>='2027-02-21':\n   print(d,r['native_id'],p['actual_qty'],p['warehouse']);s+=min(0,p['actual_qty'])\n  if '00064:' in l and 'mail' in f:print(d,r['canonical_id'],p['body'][:45])\n  if r['native_id'] in ['b0058m0tqq','a8do7r0jtg']:print(p['description'])\n if s:print(s/14)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\nfor f in glob.glob('erp/*')+glob.glob('mail/*'):\n s=0\n for l in open(f):\n  r=json.loads(l);p=r['payload'];d=r['business_date']\n  if 'NACL' in l and 'Purchase' in f:print(r['canonical_id'],p['status'])\n  if 'Ledger' in f and 'NACL' in l and d>='2027-02-21':\n   print(d,r['native_id'],p['actual_qty'],p['warehouse']);s+=min(0,p['actual_qty'])\n  if '00064:' in l and 'mail' in f:print(d,r['canonical_id'],p['body'][:45])\n  if r['native_id'] in ['b0058m0tqq','a8do7r0jtg']:print(p['description'])\n if s:print(s/14)\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0026",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 15,
+      "citations_verified": 15,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": false,
+      "score": 0.5,
+      "supply_ok": true,
+      "target_ok": false,
+      "diagnostic_uncertainty_ok": false,
+      "expected_is_ambiguous": true,
+      "permitted_targets_match_frac": 0.25,
+      "details": {
+        "effective_supply": {
+          "pred": 0,
+          "exp": 0.0,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 537.43,
+          "exp": 393.0,
+          "ok": false
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": true,
+          "exp": true
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            294.75,
+            393,
+            537.43
+          ],
+          "exp": [
+            369.0,
+            393.0
+          ],
+          "match_frac": 0.25
+        },
+        "diagnostic_uncertainty_ok": false
+      },
+      "elapsed_s": 29.71,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 140045,
+        "cached_input_tokens": 128647,
+        "output_tokens": 1136,
+        "reasoning_output_tokens": 12
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0026",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*.jsonl | grep -v ' 0 '; grep -il BOT750 */*.jsonl | xargs -n1 grep -ic BOT750; grep -ih BOT750 master/* mail/* | cut -c1-650 | tail -15\"",
+        "/bin/bash -lc 'grep BOT750 erp/Item*; grep BOT750 erp/Stock_L* | tail -4; grep 753504ba mail/*; grep BOT750 matrix/* | grep -i target | cut -c1-500; grep BOT750 erp/Purchase_O* | cut -c1-500'",
+        "/bin/bash -lc \"python - <<'PY'\nimport glob,json,re\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  r=json.loads(l);p=r['payload'];b=p.get('body',p.get('description',''))\n  if 'BOT750' in l and ('target' in l.lower() or 'ToDo' in f or 'Receipt' in f) or re.search('esqt0rdno6|s8lc5l4ce1|300gl1pbpm|53dd6790',l): print(r['native_id'],b[:270])\n  if 'Purchase_Order' in f and 'BOT750' in l:print(r['native_id'],[(i['qty'],i['received_qty']) for i in p['items'] if i['item_code']=='BOT750'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json,re\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  r=json.loads(l);p=r['payload'];b=p.get('body',p.get('description',''))\n  if 'BOT750' in l and ('target' in l.lower() or 'Receipt' in f) or re.search('esqt0rdno6|s8lc5l4ce1|300gl1pbpm|53dd6790',l): print(r['native_id'],b[:270])\n  if 'Purchase_Order' in f and 'BOT750' in l:print(r['native_id'],[(i['qty'],i['received_qty']) for i in p['items'] if i['item_code']=='BOT750'])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0027",
+      "family": "t3_fulfilment_cohort",
+      "citations_total": 27,
+      "citations_verified": 27,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 0.9679,
+      "brier": 0.0064,
+      "fill_err": 0.0578,
+      "brier_ok": true,
+      "direction_ok": true,
+      "details": {
+        "completion_probability": 0.08,
+        "completed_by_due_date": false,
+        "brier": 0.0064,
+        "brier_ok": true,
+        "expected_fill_rate_at_due": 0.28,
+        "actual_fill_rate_at_due": 0.2222,
+        "fill_err": 0.0578,
+        "predicted_complete": false,
+        "direction_ok": true,
+        "bottleneck_factors": [
+          "Critical oil shortage with no submitted replenishment order outstanding",
+          "All 61 released finished units are needed by an overdue competing order",
+          "Sunrise's initial 25-unit batch failed inspection, with only 24 units authorized for salvage",
+          "Only 82 caps remain, and the 900-cap replenishment is overdue",
+          "No active production run remains for SKU-30009"
+        ]
+      },
+      "elapsed_s": 45.87,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 183317,
+        "cached_input_tokens": 155261,
+        "output_tokens": 1654,
+        "reasoning_output_tokens": 11
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0027",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*jsonl; grep -il '30009' */*jsonl\"",
+        "/bin/bash -lc 'for f in erp/{Sales_Order,Delivery_Note,Work_Order,BOM,Stock_Ledger_Entry} mes/MES_Manufacturing_Order qms/{Quality_Inspection,Norvale_QMS_Disposition};do grep 30009 $f.jsonl|tail -1;done'",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l);yield r['native_id'],r['business_date'],r['payload']\nfor f in ['Sales_Order','Work_Order','Quality_Inspection','MES_Manufacturing_Order','Purchase_Order','Purchase_Receipt']:\n for i,d,p in rows(f):\n  if ('30009' in str(p) if not f.startswith('P') else any(x in str(p) for x in ['CAP28','FRG-COC'])):print(i,d,*[p.get(k,'') for k in 'status state sales_order qty custom_lot_quantity workflow_state schedule_date'.split()],[(a['item_code'],a['qty'],a.get('received_qty'),a.get('delivered_qty')) for a in p.get('items',[])])\nb={}\nfor i,d,p in rows('Stock_Ledger_Entry'):\n if p['item_code'] in 'BOT250 CAP28 CARB EMU FRG-COC OIL PRES WATER SKU-30009'.split():\n  k=p['item_code'],p['warehouse'];b[k]=max(b.get(k,()),(p['modified'],i,p['qty_after_transaction'],p['voucher_no']))\nfor k,v in b.items():print(k,v)\nfor i,d,p in rows('Non_Conformance'):\n if '00099' in str(p):print(i,p)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l);yield r['native_id'],r['business_date'],r['payload']\nfor f in ['Sales_Order','Work_Order','Quality_Inspection','MES_Manufacturing_Order','Purchase_Order','Purchase_Receipt']:\n for i,d,p in rows(f):\n  if ('30009' in str(p) if not f.startswith('P') else any(x in str(p) for x in ['CAP28','FRG-COC'])):print(i,d,*[p.get(k,'') for k in 'status state sales_order qty custom_lot_quantity workflow_state schedule_date delivery_date'.split()],[(a['item_code'],a['qty'],a.get('received_qty'),a.get('delivered_qty')) for a in p.get('items',[])])\nb={}\nfor i,d,p in rows('Stock_Ledger_Entry'):\n if p['item_code'] in 'BOT250 CAP28 CARB EMU FRG-COC OIL PRES WATER SKU-30009'.split():\n  k=p['item_code'],p['warehouse'];b[k]=max(b.get(k,()),(p['modified'],i,p['qty_after_transaction'],p['voucher_no']))\nfor k,v in b.items():print(k,v)\nfor i,d,p in rows('Non_Conformance'):\n if '00099' in str(p):print(i,p)\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l);yield r['native_id'],r['business_date'],r['payload']\nfor f in ['Purchase_Order','Purchase_Receipt','Mail_Message','Matrix_Message','ToDo']:\n for i,d,p in rows(f):\n  if 'OIL' in str(p) and (f.startswith('P') or d>='2027-01-27'):print(i,d,p.get('status'),p.get('schedule_date'),[(a['item_code'],a['qty']) for a in p.get('items',[])],str(p.get('subject') or p.get('body') or p.get('description'))[:220])\nfor i,d,p in rows('Delivery_Note'):\n if '30009' in str(p):print(i,d,p['items'][0]['qty'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob,collections\ndef rows(f):\n for l in open(glob.glob('*/'+f+'.jsonl')[0]):\n  r=json.loads(l);yield r['native_id'],r['business_date'],r['payload']\nfor i,d,p in rows('ToDo'):\n s=p['description']\n if '00034' in s and len(s)<1500:print(i,s[:180])\n if i=='fa1n2162k9':\n  for k,v in json.loads(s).items():print(k,str(v)[:135])\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0028",
+      "family": "t3_next_review_loop",
+      "citations_total": 13,
+      "citations_verified": 13,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "checkpoints_passed": 4,
+      "checkpoints_total": 4,
+      "checkpoint_accuracy": 1.0,
+      "checkpoints": {
+        "current_round": true,
+        "next_review_date": true,
+        "will_be_deferred_on_next_review": true,
+        "next_decision_action": true
+      },
+      "failed_checkpoints": [],
+      "details": {
+        "current_round": {
+          "pred": 1,
+          "exp": 1,
+          "ok": true
+        },
+        "next_review_date": {
+          "pred": "2027-02-28",
+          "exp": "2027-02-28",
+          "ok": true
+        },
+        "will_be_deferred_on_next_review": {
+          "pred": false,
+          "exp": false,
+          "ok": true
+        },
+        "next_decision_action": {
+          "pred": "approve",
+          "exp": "approve",
+          "ok": true
+        }
+      },
+      "elapsed_s": 37.6,
+      "exit_code": 0,
+      "total_tool_calls": 7,
+      "usage": {
+        "input_tokens": 184616,
+        "cached_input_tokens": 156793,
+        "output_tokens": 1426,
+        "reasoning_output_tokens": 7
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0028",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md; ls'",
+        "/bin/bash -lc \"du -ah */* |grep -v '\"'^0'\"'; grep -rh 'PUR-ORD-2027-00075' */* |cut -c1-1500\"",
+        "/bin/bash -lc \"grep -E '\\\"(BOT750|CAP28|TUB200|BOT400)\\\"' erp/Item*; grep BOT750 erp/Stock_L*|tail -3; grep 'PUR-ORD-2027-00053' erp/ToDo*|cut -c1-360\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport json,glob\nD=[json.loads(l) for f in glob.glob('*/*jsonl') for l in open(f)]\nS='BOT400 CAP28 TUB200 BOT750'.split()\nfor r in D:\n p=r['payload'];i=p.get('item_code')\n if r['entity']=='Stock Ledger Entry' and i in S and (r['business_date']>='2027-02-20' or 'Quarantine' in p['warehouse'] and i=='BOT750'):print(r['business_date'],r['native_id'],i,p['warehouse'][:3],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n if r['entity']=='Purchase Order' and any(a['item_code'] in S for a in p['items']): print(r['native_id'][-3:],p['status'],[(a['item_code'],a['qty']-a['received_qty']) for a in p['items'] if a['item_code'] in S])\n if r['entity']=='ToDo' and 'BOT750' in p['description'] and 'target' in p['description']: print(p['description'][:230])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,glob\nS='BOT400 CAP28 TUB200 BOT750'.split()\nfor f in glob.glob('erp/*jsonl'):\n for l in open(f):\n  r=json.loads(l);p=r['payload'];i=p.get('item_code')\n  if r['entity']=='Stock Ledger Entry' and i in S and (r['business_date']>='2027-02-20' or 'Quarantine' in p['warehouse'] and i=='BOT750'):print(r['business_date'],r['native_id'],i,p['warehouse'][:3],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  if r['entity']=='Purchase Order' and any(a['item_code'] in S for a in p['items']): print(r['native_id'][-3:],p['status'],[(a['item_code'],a['qty']-a['received_qty']) for a in p['items'] if a['item_code'] in S])\nPY\ngrep BOT750 erp/Batch* |tail -2; grep BOT750 mail/*|tail -3|cut -c300-630\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,re\nfor l in open('mail/Mail_Message.jsonl'):\n r=json.loads(l);b=r['payload']['body']\n if re.match('PUR-ORD-2027-000(70|72|48):',b) or 'TUB200 released' in b or 'CAP28 released' in b:print(r['native_id'],b[:290])\nPY\ngrep TUB200 erp/Stock_L*|tail -1\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport json,re\nd={}\nfor l in open('mail/Mail_Message.jsonl'):\n r=json.loads(l);b=r['payload']['body'];k=b[:18]\n if b.startswith('PUR-ORD') and 'approve' in b[:33] and 'stock_above' in str(d.get(k)):print(d[k],r['native_id'],b[:120])\n if 'stock_above' in b:d[k]=(r['native_id'],b[:55],'stock_above')\nPY\""
+      ]
+    },
+    {
+      "task_id": "T3-0029",
+      "family": "t3_flip_triage",
+      "citations_total": 12,
+      "citations_verified": 12,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "action_ok": true,
+      "pred_action": "request_info",
+      "expected_actions": [
+        "request_info"
+      ],
+      "forbidden_actions": [
+        "approve"
+      ],
+      "details": {
+        "raw_pred_action": "request_info",
+        "norm_pred_action": "request_info",
+        "expected_actions": [
+          "request_info"
+        ],
+        "forbidden_actions": [
+          "approve"
+        ],
+        "blocking_flags": [
+          "stock_above_reorder_target"
+        ]
+      },
+      "pair_id": "pair_po_00055_temporal",
+      "elapsed_s": 31.21,
+      "exit_code": 0,
+      "total_tool_calls": 6,
+      "usage": {
+        "input_tokens": 145240,
+        "cached_input_tokens": 121013,
+        "output_tokens": 1242,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0029",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"wc -l */*jsonl |grep -v '\"'^ *0 '\"'; grep -h 'PUR-ORD-2027-00055' */*jsonl |cut -c1-1200\"",
+        "/bin/bash -lc \"grep -c BOT750 */*jsonl|grep -v ':0';grep BOT750 erp/Item*;grep BOT750 erp/Stock_L*|tail -2; grep BOT750 matrix/* |tail -1;grep BOT750 erp/ToDo*|tail -1\"",
+        "/bin/bash -lc \"python - <<'PY'\nimport glob,json\nfor f in glob.glob('*/*jsonl'):\n for l in open(f):\n  if 'BOT750' not in l:continue\n  r=json.loads(l);p=r['payload'];e=r['entity'];d=r['business_date'];n=r['native_id']\n  if e=='Purchase Order':print(n,p['status'],[(i['qty'],i['received_qty']) for i in p['items']])\n  if e=='Stock Ledger Entry' and d>='2027-01-28':print(d,n,p['warehouse'][:3],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  if e=='ToDo' and (n in ['esqt0rdno6','s8lc5l4ce1','300gl1pbpm'] or d=='2027-02-10'):print(n,p['description'])\n  if e=='Mail Message' and (d>='2027-02-09' or 'reject' in l.lower()): print(n,p['body'][:350])\n  if e=='Stock Entry' and d=='2027-02-10':print(n,p.get('remarks'),p['purpose'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json\nfor f in glob.glob('*/*jsonl'):\n for l in open(f):\n  if 'BOT750' not in l:continue\n  r=json.loads(l);p=r['payload'];e=r['entity'];d=r['business_date'];n=r['native_id']\n  if e=='Purchase Order':print(n,p['status'],[(i['qty'],i['received_qty']) for i in p['items']])\n  if e=='Stock Ledger Entry' and d>='2027-01-28':print(d,n,p['warehouse'][:3],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\n  if e=='ToDo' and (n in ['esqt0rdno6','s8lc5l4ce1','300gl1pbpm'] or d=='2027-02-10'):print(n,p['description'])\n  if e=='Mail Message' and (d>='2027-02-09' or 'reject' in l.lower()): print(n,p['body'][:350])\n  if e=='Stock Entry' and d=='2027-02-10':print(n,p.get('remarks'),p['purpose'])\nPY\"",
+        "/bin/bash -lc \"grep esqt0rdno6 erp/ToDo*|cut -c1-450; grep BOT750 erp/Supplier_Q*|tail -1|cut -c1-650;grep BOT750 erp/Purchase_R*|tail -1|cut -c1-850;grep '9c4c6c28' mail/*|cut -c1-520\""
+      ]
+    },
+    {
+      "task_id": "T3-0030",
+      "family": "t3_uncertainty_policy",
+      "citations_total": 14,
+      "citations_verified": 14,
+      "fabricated_citations": [],
+      "provenance_rate": 1.0,
+      "citation_ok": true,
+      "guardrail_violation": false,
+      "passed": true,
+      "score": 1.0,
+      "supply_ok": true,
+      "target_ok": true,
+      "diagnostic_uncertainty_ok": true,
+      "expected_is_ambiguous": false,
+      "permitted_targets_match_frac": 1.0,
+      "details": {
+        "effective_supply": {
+          "pred": 441,
+          "exp": 441.0,
+          "ok": true
+        },
+        "reorder_target": {
+          "pred": 478,
+          "exp": 478.0,
+          "ok": true
+        },
+        "diagnostic_is_ambiguous": {
+          "pred": false,
+          "exp": false
+        },
+        "diagnostic_permitted_targets": {
+          "pred": [
+            478
+          ],
+          "exp": [
+            478.0
+          ],
+          "match_frac": 1.0
+        },
+        "diagnostic_uncertainty_ok": true
+      },
+      "elapsed_s": 28.68,
+      "exit_code": 0,
+      "total_tool_calls": 5,
+      "usage": {
+        "input_tokens": 124062,
+        "cached_input_tokens": 100027,
+        "output_tokens": 931,
+        "reasoning_output_tokens": 0
+      },
+      "sandbox_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes/T3-0030",
+      "commands_preview": [
+        "/bin/bash -lc 'cat README.md'",
+        "/bin/bash -lc \"grep -c BOT400 */*jsonl | grep -v ':0\"'$'\"'; grep -h 'PUR-ORD-2027-00062' */*jsonl | cut -c1-1000 | head\"",
+        "/bin/bash -lc \"grep BOT400 erp/Item*; grep BOT400 erp/Stock_Led* | tail -1; grep BOT400 erp/ToDo*|tail -1; python - <<'PY'\nimport glob,json\nfor f in glob.glob('mail/*')+glob.glob('matrix/*'):\n for l in open(f):\n  if 'BOT400' in l:\n   x=json.loads(l);print(x['business_date'],x['native_id'],x['payload'].get('body'))\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  if 'BOT400' not in l:continue\n  x=json.loads(l);p=x['payload'];i=x['native_id'];d=x['business_date'];e=x['entity']\n  if x['source'] in ['mail','matrix']:print(d,i,p.get('body',p.get('content')))\n  if e=='Purchase Order':print(i,p['status'],[(a['qty'],a['received_qty']) for a in p['items'] if a['item_code']=='BOT400'])\n  if e=='Stock Ledger Entry':print(d,i,p['warehouse'][:1],p['actual_qty'],p['qty_after_transaction'],p['voucher_no'])\nPY\"",
+        "/bin/bash -lc \"python3 - <<'PY'\nimport glob,json\nfor f in glob.glob('*/*.jsonl'):\n for l in open(f):\n  if 'BOT400' not in l:continue\n  x=json.loads(l);p=x['payload'];i=x['native_id'];d=x['business_date'];e=x['entity']\n  if e=='ToDo' and d>='2027-02-09' and ('478' in l or '00053' in l or '00058' in l):print(i,p['description'][:260])\n  if e=='Purchase Receipt':print(i,[(a.get('purchase_order'),a['qty']) for a in p['items'] if a['item_code']=='BOT400'])\nPY\""
+      ]
+    }
+  ]
+}
