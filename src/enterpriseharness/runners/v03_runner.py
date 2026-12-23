@@ -17,7 +17,13 @@ from ..outer_loop import OuterLoopEvolver
 from ..replay_verifier import TextEventReplayVerifier
 from ..wm_artifact import WorldModelArtifact, build_artifact
 from ..wm_tools import WorldModelToolkit, _date_allowed
-from .openrouter import _default_openrouter_call, prompt_cache_options, resolve_openrouter_api_key
+from .openrouter import (
+    _build_tools_spec,
+    _default_openrouter_call,
+    _exec_tool,
+    prompt_cache_options,
+    resolve_openrouter_api_key,
+)
 
 
 def _safe_slug(text: str) -> str:
@@ -205,6 +211,7 @@ def run_v03_task(
     max_tool_chars: int = 12000,
     max_submit_retries: int = 2,
     transcript_path: Path | None = None,
+    workspace_dir: Path | None = None,
 ) -> dict[str, Any]:
     """Run one task using the 6 live WorldModelToolkit tools + mandatory submission gate."""
     if not role.strip() or not wm.cutoff:
@@ -227,16 +234,25 @@ def run_v03_task(
         },
         "required": ["answer", "citations"],
     }
-    tools = tk.tool_schemas() + [
-        {
-            "type": "function",
-            "function": {
-                "name": "submit_answer",
-                "description": "Submit the final structured answer with verified workspace citations.",
-                "parameters": schema,
-            },
-        }
-    ]
+    ws_tools = (
+        [t for t in _build_tools_spec(schema) if t["function"]["name"] != "submit_answer"]
+        if workspace_dir is not None
+        else []
+    )
+    tools = (
+        tk.tool_schemas()
+        + ws_tools
+        + [
+            {
+                "type": "function",
+                "function": {
+                    "name": "submit_answer",
+                    "description": "Submit the final structured answer with verified workspace citations.",
+                    "parameters": schema,
+                },
+            }
+        ]
+    )
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
@@ -312,7 +328,17 @@ def run_v03_task(
             name = str(fn.get("name") or "")
             args = fn.get("arguments", {})
             counts[name] += 1
-            if name != "submit_answer":
+            if name in ("list_files", "read_file", "run_python") and workspace_dir is not None:
+                try:
+                    parsed_ws = json.loads(args) if isinstance(args, str) else (args or {})
+                except json.JSONDecodeError:
+                    parsed_ws = {}
+                result = {
+                    "output": _exec_tool(
+                        name, parsed_ws if isinstance(parsed_ws, dict) else {}, workspace_dir
+                    )
+                }
+            elif name != "submit_answer":
                 result = tk.dispatch(name, args)
             elif submitted:
                 result = {"error": "Only one submission per turn."}

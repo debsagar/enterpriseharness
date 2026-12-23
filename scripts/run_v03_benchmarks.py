@@ -352,6 +352,7 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
         max_submit_retries=3,
         max_cost_usd=min(0.4, remaining),
         transcript_path=run_dir / f"{tid}_transcript.jsonl",
+        workspace_dir=sb,
     )
     spend["executor"] += res["cost_usd"]
     res.pop("transcript", None)
