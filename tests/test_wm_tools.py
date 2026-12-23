@@ -459,7 +459,7 @@ def test_all_six_tools_schemas_and_dispatch(tmp_path: Path) -> None:
     assert any(ev["canonical_id"] == "Ledger/LED-1" for ev in tl["events"])
     assert "Email/EM-100" in tl["evidence_ids"]
     dates = [ev["date"] for ev in tl["events"]]
-    assert dates == sorted(dates)
+    assert dates == sorted(dates, reverse=True)
     json.dumps(tl)
 
     # 3. wm_ledger

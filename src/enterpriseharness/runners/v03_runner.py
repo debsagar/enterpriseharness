@@ -97,20 +97,32 @@ def _index(tk: WorldModelToolkit) -> str:
         raw = value.encode()
         return value if len(raw) <= limit else raw[:limit].decode(errors="ignore") + "…"
 
-    rules = tk._active_rules_merged(tk.artifact)[:6]
+    rules = tk._active_rules_merged(tk.artifact)[:16]
+    rule_lines: list[str] = []
+    used = 0
+    for r in rules:
+        line = f"- [{r['rule_id']}] {r['text']}"
+        if used + len(line) + 1 > 4000:
+            break
+        rule_lines.append(line)
+        used += len(line) + 1
+    rules_block = "\n".join(rule_lines) if rule_lines else "none"
+
     actions = [
         a.name
         for a in tk.artifact.actions
         if not a.retired and _date_allowed(a.learned_at, tk.wm.cutoff, require_date=False)
     ]
-    return "\n".join(
-        [
-            "Active Company Rules: " + compact([f"{r['rule_id']}: {r['text']}" for r in rules], 900),
-            "Known Actions: " + compact(actions, 350),
-            "UNKNOWN (hidden) tables: "
-            + compact(sorted(tk.wm.hidden_or_empty_tables | set(tk.artifact.hidden_tables)), 350),
-        ]
-    )
+    hidden = sorted(tk.wm.hidden_or_empty_tables | set(tk.artifact.hidden_tables))
+    lines = [
+        "Learned Rules (observational & partial — advisory only; absence of a rule means unknown, "
+        "and direct workspace case evidence always takes precedence):",
+        rules_block,
+    ]
+    if actions:
+        lines.append("Known Actions: " + compact(actions, 500))
+    lines.append("UNKNOWN (hidden) tables: " + compact(hidden, 350))
+    return "\n".join(lines)
 
 
 def _validate_required_schema(candidate: dict[str, Any], schema: dict[str, Any]) -> list[str]:
@@ -125,7 +137,7 @@ def _gate(
     *,
     action_field: str | None = None,
     target_entity_id: str | None = None,
-    prior_denied_actions: set[str] | None = None,
+    prior_denied_actions: set[tuple[str, str]] | None = None,
 ) -> dict[str, Any]:
     missing = _validate_required_schema(answer, schema)
     if missing:
@@ -162,7 +174,8 @@ def _gate(
         result = tk.wm_check_action(action, eff_entity)
         check["action"] = result
         check["action_allowed"] = result.get("allowed", "unknown")
-        if prior_denied_actions and action.lower() in prior_denied_actions:
+        deny_key = (action.lower(), eff_entity.lower())
+        if prior_denied_actions and deny_key in prior_denied_actions:
             return {
                 **check,
                 "error": "action_denied",
@@ -190,6 +203,27 @@ def _append_jsonl(path: Path | None, row: dict[str, Any]) -> None:
         fh.write(json.dumps(row, default=str) + "\n")
 
 
+def _extract_json_object(text: str) -> dict[str, Any] | None:
+    raw = str(text or "").strip()
+    if not raw:
+        return None
+    if raw.startswith("```"):
+        raw = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw, flags=re.DOTALL).strip()
+    try:
+        parsed = json.loads(raw)
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        pass
+    m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
+    if not m:
+        return None
+    try:
+        parsed = json.loads(m.group(0))
+        return parsed if isinstance(parsed, dict) else None
+    except json.JSONDecodeError:
+        return None
+
+
 def run_v03_task(
     task_prompt: str,
     wm,
@@ -197,23 +231,25 @@ def run_v03_task(
     role: str,
     model: str,
     output_schema: dict[str, Any] | None = None,
-    max_turns: int = 10,
-    temperature: float = 0.0,
+    max_turns: int = 16,
+    temperature: float | None = None,
     chat_fn=None,
     fork_runner=None,
     *,
     action_field: str | None = None,
     target_entity_id: str | None = None,
+    brief_query: str | None = None,
+    include_brief: bool = True,
     max_cost_usd: float = 1.0,
-    max_tokens: int = 4096,
+    max_tokens: int | None = None,
     timeout_s: int = 120,
-    max_wall_s: float = 300.0,
+    max_wall_s: float = 900.0,
     max_tool_chars: int = 12000,
     max_submit_retries: int = 2,
     transcript_path: Path | None = None,
     workspace_dir: Path | None = None,
 ) -> dict[str, Any]:
-    """Run one task using the 6 live WorldModelToolkit tools + mandatory submission gate."""
+    """Run one task using live WorldModelToolkit tools + optional workspace tools + mandatory gate."""
     if not role.strip() or not wm.cutoff:
         raise ValueError("Role and workspace cutoff_date are required")
     if artifact.role != role or date.fromisoformat(artifact.cutoff_date) > wm.cutoff:
@@ -234,13 +270,20 @@ def run_v03_task(
         },
         "required": ["answer", "citations"],
     }
+    has_action_controls = bool(artifact.actions or artifact.invariants)
+    wm_tools = [
+        t
+        for t in tk.tool_schemas()
+        if not (t["function"]["name"] == "wm_fork_simulate" and fork_runner is None)
+        and not (t["function"]["name"] == "wm_check_action" and not has_action_controls)
+    ]
     ws_tools = (
         [t for t in _build_tools_spec(schema) if t["function"]["name"] != "submit_answer"]
         if workspace_dir is not None
         else []
     )
     tools = (
-        tk.tool_schemas()
+        wm_tools
         + ws_tools
         + [
             {
@@ -253,14 +296,30 @@ def run_v03_task(
             }
         ]
     )
+    ws_hint = (
+        " You also have list_files, read_file, and run_python to inspect raw workspace files and run exact arithmetic."
+        if workspace_dir is not None
+        else ""
+    )
+    user_content = task_prompt
+    if include_brief and hasattr(wm, "build_brief"):
+        brief = wm.build_brief(brief_query or task_prompt, max_chars=3800)
+        if brief:
+            user_content = (
+                f"{brief}\n\nNote: Brief auto-generated strictly from workspace records <= cutoff_date. "
+                f"Verify details with wm_* or workspace tools and cite exact record IDs.\n\n---\n\n{task_prompt}"
+            )
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
             "content": _index(tk)
-            + f"\nAct as role={role}. Query the wm_* tools to verify facts, ledgers, timelines, and permissions. "
-            "Call submit_answer with real workspace record IDs in citations.",
+            + f"\n\nAct as role={role}. Query the wm_* tools (wm_timeline, wm_ledger, wm_joins, "
+            "wm_predict_next, wm_read_record) to verify facts, ledgers, and timelines."
+            + ws_hint
+            + f" You have at most {max_turns} turns total; always call submit_answer before turns run out, "
+            "with real workspace record IDs in citations.",
         },
-        {"role": "user", "content": task_prompt},
+        {"role": "user", "content": user_content},
     ]
     key = resolve_openrouter_api_key() if chat_fn is None else ""
     chat = chat_fn or _default_openrouter_call
@@ -269,7 +328,7 @@ def run_v03_task(
     counts: Counter[str] = Counter()
     usage: Counter[str] = Counter()
     checks: list[dict[str, Any]] = []
-    denied_actions: set[str] = set()
+    denied_actions: set[tuple[str, str]] = set()
     cost = 0.0
     answer = None
     status = "max_turns"
@@ -285,18 +344,17 @@ def run_v03_task(
             break
 
         try:
-            response = chat(
-                dict(
-                    model=model,
-                    messages=messages.copy(),
-                    tools=tools,
-                    temperature=temperature,
-                    max_tokens=max_tokens,
-                    **options,
-                ),
-                key,
-                timeout_s,
+            payload: dict[str, Any] = dict(
+                model=model,
+                messages=messages.copy(),
+                tools=tools,
+                **options,
             )
+            if temperature is not None:
+                payload["temperature"] = temperature
+            if max_tokens is not None:
+                payload["max_tokens"] = max_tokens
+            response = chat(payload, key, timeout_s)
             if not isinstance(response, dict) or response.get("error"):
                 raise RuntimeError(f"API error response: {response}")
             choices = response.get("choices") or []
@@ -319,6 +377,34 @@ def run_v03_task(
 
         calls = message.get("tool_calls") or []
         if not calls:
+            plain = _extract_json_object(message.get("content") or "")
+            if plain is not None:
+                result = _gate(
+                    tk,
+                    plain,
+                    schema,
+                    action_field=action_field,
+                    target_entity_id=target_entity_id,
+                    prior_denied_actions=denied_actions,
+                )
+                checks.append(result)
+                if "error" not in result:
+                    answer = plain
+                    status = "submitted"
+                    break
+                if len(checks) >= max_submit_retries:
+                    status = "gate_rejected"
+                    break
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": (
+                            f"Your JSON answer failed verification: {json.dumps(result, default=str)}. "
+                            "Fix the issues and call submit_answer."
+                        ),
+                    }
+                )
+                continue
             messages.append({"role": "user", "content": "Call submit_answer with real citations to finish."})
             continue
 
@@ -328,41 +414,62 @@ def run_v03_task(
             name = str(fn.get("name") or "")
             args = fn.get("arguments", {})
             counts[name] += 1
+            raw_ws_text: str | None = None
             if name in ("list_files", "read_file", "run_python") and workspace_dir is not None:
                 try:
                     parsed_ws = json.loads(args) if isinstance(args, str) else (args or {})
-                except json.JSONDecodeError:
-                    parsed_ws = {}
-                result = {
-                    "output": _exec_tool(
-                        name, parsed_ws if isinstance(parsed_ws, dict) else {}, workspace_dir
-                    )
-                }
+                except json.JSONDecodeError as exc:
+                    parsed_ws = None
+                    result = {"error": "invalid_json_arguments", "detail": str(exc)}
+                if parsed_ws is not None:
+                    try:
+                        raw_ws_text = str(
+                            _exec_tool(name, parsed_ws if isinstance(parsed_ws, dict) else {}, workspace_dir)
+                        )
+                    except Exception as exc:
+                        result = {"error": "tool_execution_error", "tool": name, "detail": str(exc)}
             elif name != "submit_answer":
                 result = tk.dispatch(name, args)
             elif submitted:
                 result = {"error": "Only one submission per turn."}
             else:
                 submitted = True
+                parse_err = None
                 try:
                     candidate = json.loads(args) if isinstance(args, str) else args
-                except json.JSONDecodeError:
+                except json.JSONDecodeError as exc:
                     candidate = None
-                cand_dict = candidate if isinstance(candidate, dict) else {}
-                result = _gate(
-                    tk,
-                    cand_dict,
-                    schema,
-                    action_field=action_field,
-                    target_entity_id=target_entity_id,
-                    prior_denied_actions=denied_actions,
-                )
+                    parse_err = str(exc)
+                if parse_err is not None or not isinstance(candidate, dict):
+                    result = {
+                        "error": "invalid_json_arguments",
+                        "message": f"submit_answer arguments must be a valid JSON object ({parse_err or 'not an object'}).",
+                    }
+                    cand_dict = {}
+                else:
+                    cand_dict = candidate
+                    result = _gate(
+                        tk,
+                        cand_dict,
+                        schema,
+                        action_field=action_field,
+                        target_entity_id=target_entity_id,
+                        prior_denied_actions=denied_actions,
+                    )
                 checks.append(result)
                 if result.get("error") == "action_denied":
                     eff_field = action_field or "action"
                     act_val = str(cand_dict.get(eff_field) or "").strip().lower()
+                    eff_ent = (
+                        target_entity_id
+                        or (
+                            str(cand_dict.get("entity_id")).strip()
+                            if isinstance(cand_dict.get("entity_id"), str)
+                            else ""
+                        )
+                    ).lower()
                     if act_val:
-                        denied_actions.add(act_val)
+                        denied_actions.add((act_val, eff_ent))
                 if "error" not in result:
                     answer = cand_dict
                     status = "submitted"
@@ -370,10 +477,19 @@ def run_v03_task(
                     status = "gate_rejected"
                 else:
                     result["retry"] = "Fix the errors above and retry submit_answer."
+            if raw_ws_text is not None:
+                content = (
+                    raw_ws_text
+                    if len(raw_ws_text) <= max_tool_chars
+                    else raw_ws_text[:max_tool_chars]
+                    + f"... [truncated {len(raw_ws_text) - max_tool_chars} chars]"
+                )
+            else:
+                content = _truncate_json(result, max_tool_chars)
             tool_msg = {
                 "role": "tool",
                 "tool_call_id": call.get("id", f"call_{turn}"),
-                "content": _truncate_json(result, max_tool_chars),
+                "content": content,
             }
             messages.append(tool_msg)
             _append_jsonl(
@@ -382,6 +498,13 @@ def run_v03_task(
 
         if status != "max_turns":
             break
+        if turn == max_turns - 2:
+            messages.append(
+                {
+                    "role": "user",
+                    "content": "Final turn next. Call submit_answer now with your best grounded answer and exact citations.",
+                }
+            )
 
     usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
     return {

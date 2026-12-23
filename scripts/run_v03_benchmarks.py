@@ -40,7 +40,7 @@ from enterpriseharness import (  # noqa: E402
 )
 from enterpriseharness.company_expert import CompanyExpertProposer  # noqa: E402
 from enterpriseharness.replay_verifier import TextEventReplayVerifier  # noqa: E402
-from enterpriseharness.runners.codex_cli import load_jsonl, resolve_schema_path  # noqa: E402
+from enterpriseharness.runners.codex_cli import build_base_prompt, load_jsonl, resolve_schema_path  # noqa: E402
 from enterpriseharness.runners.openrouter import _default_openrouter_call, resolve_openrouter_api_key  # noqa: E402
 from enterpriseharness.runners.v03_runner import (  # noqa: E402
     _snapshot_hash,
@@ -81,6 +81,7 @@ def _load_norvale_snapshots(role: str, cutoff: str, after: str = "") -> dict[str
 
 ERP_DIR = WOW_DIR.parent / "erp-bench"
 FAILED = {"error", "timeout", "budget_exceeded"}
+RUNNER_REV = "v0.3-parity-r1"
 
 
 def _inputs():
@@ -332,7 +333,8 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
     path = run_dir / f"{tid}.json"
     schema = json.loads(resolve_schema_path(task, schemas).read_text())
     schema.pop("$schema", None)
-    identity = _digest([token, task, schema, model, key])
+    base_prompt = build_base_prompt(task)
+    identity = _digest([RUNNER_REV, token, task, schema, model, key, 16, True])
     if path.exists():
         old = json.loads(path.read_text())
         if old.get("identity") == identity and old["status"] not in FAILED:
@@ -341,16 +343,20 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
     target_entity = focal[0] if focal else None
     has_action = "action" in schema.get("properties", {})
     res = run_v03_task(
-        task["prompt"],
+        base_prompt,
         wm,
         art,
         role=task["role"],
         model=model,
         output_schema=schema,
+        max_turns=16,
         action_field="action" if (has_action and target_entity) else None,
         target_entity_id=target_entity,
+        brief_query=task["prompt"],
+        include_brief=True,
         max_submit_retries=3,
-        max_cost_usd=min(0.4, remaining),
+        max_cost_usd=min(1.0, remaining),
+        max_wall_s=900.0,
         transcript_path=run_dir / f"{tid}_transcript.jsonl",
         workspace_dir=sb,
     )
@@ -374,7 +380,9 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
     return rec
 
 
-def run_norvale(models, *, proposer_model, max_usd, limit, workers, fail_fast=True):
+def run_norvale(
+    models, *, proposer_model, max_usd, limit, workers, fail_fast=True, out_subdir="norvale_parity_r1"
+):
     # Sequential execution keeps the shared budget and stop decision synchronous.
     tasks, keys, schemas, sandboxes = _inputs()
     groups = {}
@@ -383,7 +391,7 @@ def run_norvale(models, *, proposer_model, max_usd, limit, workers, fail_fast=Tr
     results = {}
     remaining = max_usd
     for model in models:
-        run_dir = OUT_ROOT / "norvale" / model.replace("/", "_")
+        run_dir = OUT_ROOT / out_subdir / model.replace("/", "_")
         run_dir.mkdir(parents=True, exist_ok=True)
         (run_dir / "FAIL_FAST_STOP.json").unlink(missing_ok=True)
         records = []
@@ -627,7 +635,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", choices=["norvale", "bpi2019", "wow"], required=True)
     parser.add_argument("--models", default="anthropic/claude-haiku-5.5,openai/gpt-6-luna")
-    parser.add_argument("--proposer", default="openai/gpt-6.3-astra")
+    parser.add_argument("--proposer", default="openai/gpt-6.1-terra")
+    parser.add_argument("--out-subdir", default="norvale_parity_r1")
     parser.add_argument("--max-usd", type=float, default=5.0)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument(
@@ -663,6 +672,7 @@ def main() -> None:
             limit=args.limit,
             workers=args.workers,
             fail_fast=args.fail_fast,
+            out_subdir=args.out_subdir,
         )
     else:
         out = run_bpi2019(models, max_usd=args.max_usd, limit=args.limit or 60, fail_fast=args.fail_fast)

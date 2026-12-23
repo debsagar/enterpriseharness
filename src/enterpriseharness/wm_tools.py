@@ -572,6 +572,7 @@ class WorldModelToolkit:
 
         merged.sort(key=lambda e: (e["date"], e["canonical_id"], e["table"]))
         sliced = merged[-lim:]
+        sliced.reverse()  # newest first so truncation never drops recent events
 
         sliced_eids: list[str] = []
         public_events: list[dict[str, Any]] = []
@@ -608,6 +609,12 @@ class WorldModelToolkit:
             for lr in self.wm.linked_order_or_line_rows(entity_id, limit=50)
             if _date_allowed(lr.get("date"), self.wm.cutoff, require_date=True)
         ]
+        # Prioritize rows with an active parent_status (e.g. open orders) over status-less
+        # movement rows, newest first within each group so truncation never drops open orders.
+        linked_rows.sort(
+            key=lambda r: (str(r.get("date") or ""), str(r.get("parent_id") or "")), reverse=True
+        )
+        linked_rows.sort(key=lambda r: 0 if str(r.get("parent_status") or "").strip() else 1)
         hidden_tables = self._hidden_tables()
         partial_visibility = bool(hidden_tables)
 
@@ -1123,7 +1130,10 @@ class WorldModelToolkit:
                     "source": "action_spec",
                     "code": "no_matching_action_spec",
                     "action": action_clean,
-                    "message": f"No active ActionSpec matches action '{action_clean}'; failing closed to 'unknown'.",
+                    "message": (
+                        f"No active ActionSpec matches action '{action_clean}'; permission status is 'unknown' "
+                        "(informational only, not a denial — forecasts and recommendations may still proceed)."
+                    ),
                 }
             )
 
@@ -1477,7 +1487,7 @@ class WorldModelToolkit:
                 "function": {
                     "name": "wm_timeline",
                     "description": (
-                        "Return chronological observable events <= cutoff_date for an entity_id, "
+                        "Return observable events <= cutoff_date for an entity_id (newest first), "
                         "merged with any typed events from the world model artifact, plus hidden_tables."
                     ),
                     "parameters": {
@@ -1503,7 +1513,7 @@ class WorldModelToolkit:
                     "name": "wm_ledger",
                     "description": (
                         "Return exact signed-ledger balances and open/active linked order or line rows "
-                        "for an entity_id <= cutoff_date. Returns status='UNKNOWN' if balances are empty "
+                        "(newest first) for an entity_id <= cutoff_date. Returns status='UNKNOWN' if balances are empty "
                         "and hidden_tables exist (never silently implies 0)."
                     ),
                     "parameters": {

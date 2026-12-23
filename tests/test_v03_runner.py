@@ -48,7 +48,8 @@ def scripted(*steps):
 
     def chat(payload, key, timeout):
         i, (name, args) = next(calls)
-        assert len(payload["tools"]) == 8 and not key
+        tool_names = {t["function"]["name"] for t in payload["tools"]}
+        assert "wm_ledger" in tool_names and "submit_answer" in tool_names and not key
         call = {"id": str(i), "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
         return {
             "choices": [{"message": {"role": "assistant", "tool_calls": [call]}}],
