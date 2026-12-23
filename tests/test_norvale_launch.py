@@ -97,3 +97,12 @@ def test_norvale_offline_rehearsal(runner, monkeypatch):
     events = (runner.OUT_ROOT / "norvale_parity_r2/offline/live_status.jsonl").read_text().splitlines()
     assert len(events) == 25 and all(json.loads(e)["status"] == "submitted" for e in events), events[-1]
     assert calls == len(results["offline"]["artifact_versions"]) + 1
+
+
+def test_norvale_default_proposer(runner, monkeypatch):
+    monkeypatch.setattr("sys.argv", ["runner", "--benchmark", "norvale"])
+    monkeypatch.setattr(runner, "preflight", lambda _: {"ok": True})
+    options = {}
+    monkeypatch.setattr(runner, "run_norvale", lambda models, **kwargs: options.update(kwargs) or {})
+    runner.main()
+    assert options["proposer_model"] == "openai/gpt-6.3-astra"

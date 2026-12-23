@@ -684,7 +684,7 @@ def main() -> None:
     parser.add_argument("--benchmark", choices=["norvale", "bpi2019", "wow"], required=True)
     parser.add_argument("--models", default="anthropic/claude-haiku-5.5,openai/gpt-6-luna")
     parser.add_argument("--reasoning-effort", choices=["high"])
-    parser.add_argument("--proposer", default="openai/gpt-6.1-terra")
+    parser.add_argument("--proposer", default="openai/gpt-6.3-astra")
     parser.add_argument("--out-subdir", default="norvale_parity_r2")
     parser.add_argument("--max-usd", type=float, default=5.0)
     parser.add_argument("--limit", type=int, default=None)
