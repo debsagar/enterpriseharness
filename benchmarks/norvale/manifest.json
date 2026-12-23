@@ -1,0 +1,40 @@
+{
+  "benchmark_id": "norvale",
+  "name": "Norvale Enterprise Event-Clock Benchmark (Unified)",
+  "version": "1.0",
+  "source_simulator": "EnterpriseEngine (https://github.com/debsagar/enterpriseengine)",
+  "clock_regime": "Event Clock (Cross-System + Prospective + Counterfactual)",
+  "subsets": [
+    {
+      "subset_id": "prospective_t3",
+      "description": "25 frozen decision-time prospective Event-Clock tasks across 4 families (flip_triage, uncertainty_policy, fulfilment_cohort, next_review_loop) with role-scoped 43-file sandboxes.",
+      "task_count": 25,
+      "tasks_path": "benchmarks/type3_prospective/tasks/tasks.jsonl",
+      "answer_key_path": "benchmarks/type3_prospective/tasks/answer_key.jsonl",
+      "schemas_dir": "benchmarks/type3_prospective/schemas",
+      "sandboxes_dir": "/data/enterprise/enterpriseharness/benchmarks/type3_prospective/sandboxes",
+      "status": "frozen_active"
+    },
+    {
+      "subset_id": "cross_system",
+      "description": "12 multi-system ERP/MES/QMS/PLM join & lineage tasks over the 47-table Norvale dev30 snapshot.",
+      "task_count": 12,
+      "source_db": "/data/enterprise/ontology-bench/data/norvale_dev30.db",
+      "questions_path": "/data/enterprise/ontology-bench/gold/questions.jsonl",
+      "filter": {"dataset": "norvale_dev30", "category": "C2"},
+      "status": "active"
+    },
+    {
+      "subset_id": "counterfactual_fork",
+      "description": "Intervention & policy-branching tasks executed via EnterpriseEngine.fork() at cutoff t.",
+      "task_count": 0,
+      "status": "planned_phase4"
+    },
+    {
+      "subset_id": "sealed_holdout",
+      "description": "Blind new-seed EnterpriseEngine run with dated policy shift and second manager; frozen before opening.",
+      "task_count": 0,
+      "status": "planned_phase4"
+    }
+  ]
+}

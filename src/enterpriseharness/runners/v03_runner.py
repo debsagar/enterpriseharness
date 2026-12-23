@@ -1,0 +1,370 @@
+"""Live world-model executor with mandatory evidence, schema, budget, and authority checks."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import time
+from collections import Counter
+from dataclasses import asdict
+from datetime import date
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+
+from ..outer_loop import OuterLoopEvolver
+from ..replay_verifier import TextEventReplayVerifier
+from ..wm_artifact import WorldModelArtifact, build_artifact
+from ..wm_tools import WorldModelToolkit, _date_allowed
+from .openrouter import _default_openrouter_call, prompt_cache_options, resolve_openrouter_api_key
+
+
+def _safe_slug(text: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", str(text or "").strip())
+    return cleaned[:48] or "default"
+
+
+def _snapshot_hash(snapshots_by_day: dict[str, list[Any]], cutoff_date: str) -> str:
+    eligible = {d: snapshots_by_day[d] for d in sorted(snapshots_by_day.keys()) if str(d)[:10] <= cutoff_date}
+    blob = json.dumps(eligible, sort_keys=True, default=str).encode("utf-8")
+    return hashlib.sha256(blob).hexdigest()
+
+
+def build_or_load_evolved_artifact(
+    wm,
+    snapshots_by_day,
+    role: str,
+    cutoff_date: str,
+    cache_dir: str | Path,
+    proposer_fn=None,
+    *,
+    proposer_id: str = "default",
+    min_window_support: int = 1,
+) -> tuple[WorldModelArtifact, dict[str, Any]]:
+    """Pure, isolated cache keyed by (role, cutoff, source_hash, snapshot_hash, proposer_id)."""
+    if not role.strip() or Path(role).name != role or not wm.cutoff or wm.cutoff.isoformat() != cutoff_date:
+        raise ValueError("Invalid role or mismatched workspace cutoff")
+
+    base_v1 = build_artifact(wm, role=role, version=1)
+    src_hash = base_v1.source_hash
+    snap_hash = _snapshot_hash(snapshots_by_day or {}, cutoff_date)
+    pid = _safe_slug(
+        proposer_id if proposer_id != "default" else ("det" if proposer_fn is None else "custom")
+    )
+
+    root = Path(cache_dir)
+    dest = root / f"{role}__{cutoff_date}__{src_hash[:12]}__{snap_hash[:12]}__{pid}"
+    if not dest.exists():
+        verifier = TextEventReplayVerifier()
+        evolver = OuterLoopEvolver(
+            proposer_fn=proposer_fn,
+            evaluator=verifier,
+            evidence_matcher=verifier.match_evidence,
+            min_window_support=min_window_support,
+        )
+        artifact, report = evolver.run_cycle(base_v1, snapshots_by_day, role=role, cutoff_date=cutoff_date)
+        root.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=root) as tmp:
+            stage = Path(tmp)
+            artifact.save(stage)
+            meta_payload = asdict(report)
+            meta_payload["source_hash"] = src_hash
+            meta_payload["snapshot_hash"] = snap_hash
+            meta_payload["proposer_id"] = pid
+            (stage / "cycle.json").write_text(json.dumps(meta_payload, indent=2), encoding="utf-8")
+            try:
+                stage.rename(dest)
+            except OSError:
+                if not dest.is_dir():
+                    raise
+    meta = json.loads((dest / "cycle.json").read_text(encoding="utf-8"))
+    artifact = WorldModelArtifact.load(dest / f"wm_v{int(meta['to_version'])}.json")
+    if (artifact.role, artifact.cutoff_date, artifact.source_hash) != (role, cutoff_date, src_hash):
+        raise ValueError("Cache scope or source_hash mismatch")
+    return artifact, meta
+
+
+def _index(tk: WorldModelToolkit) -> str:
+    def compact(items: list[str], limit: int) -> str:
+        value = ", ".join(items) or "none"
+        raw = value.encode()
+        return value if len(raw) <= limit else raw[:limit].decode(errors="ignore") + "…"
+
+    rules = tk._active_rules_merged(tk.artifact)[:6]
+    actions = [
+        a.name
+        for a in tk.artifact.actions
+        if not a.retired and _date_allowed(a.learned_at, tk.wm.cutoff, require_date=False)
+    ]
+    return "\n".join(
+        [
+            "Active Company Rules: " + compact([f"{r['rule_id']}: {r['text']}" for r in rules], 900),
+            "Known Actions: " + compact(actions, 350),
+            "UNKNOWN (hidden) tables: "
+            + compact(sorted(tk.wm.hidden_or_empty_tables | set(tk.artifact.hidden_tables)), 350),
+        ]
+    )
+
+
+def _validate_required_schema(candidate: dict[str, Any], schema: dict[str, Any]) -> list[str]:
+    required = schema.get("required") or []
+    return [k for k in required if k not in candidate or candidate[k] is None]
+
+
+def _gate(
+    tk: WorldModelToolkit,
+    answer: dict[str, Any],
+    schema: dict[str, Any],
+    *,
+    action_field: str | None = None,
+    target_entity_id: str | None = None,
+    prior_denied_actions: set[str] | None = None,
+) -> dict[str, Any]:
+    missing = _validate_required_schema(answer, schema)
+    if missing:
+        return {"error": "schema_missing_fields", "missing_fields": missing}
+
+    ids = answer.get("citations", answer.get("cited_ids", []))
+    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i.strip() for i in ids):
+        return {"error": "invalid_citations", "message": "Provide non-empty real workspace record IDs."}
+    check: dict[str, Any] = {"citations": tk.wm.verify_citations(ids)}
+    if not check["citations"]["ok"]:
+        return {**check, "error": "invalid_citations", "message": "Cite real workspace record IDs."}
+
+    # Determine whether an action check is required.
+    eff_action_field = action_field if action_field else ("action" if "action" in answer else None)
+    eff_entity = target_entity_id or (
+        str(answer.get("entity_id")).strip() if isinstance(answer.get("entity_id"), str) else None
+    )
+
+    if action_field is not None or (eff_action_field and eff_entity):
+        raw_action = answer.get(eff_action_field) if eff_action_field else None
+        if not isinstance(raw_action, str) or not raw_action.strip():
+            return {**check, "error": "missing_action", "message": f"Field '{eff_action_field}' is required."}
+        action = raw_action.strip()
+        if not eff_entity:
+            return {
+                **check,
+                "error": "missing_entity_id",
+                "message": "Target entity_id required for action check.",
+            }
+        result = tk.wm_check_action(action, eff_entity)
+        check["action"] = result
+        check["action_allowed"] = result.get("allowed", "unknown")
+        if prior_denied_actions and action.lower() in prior_denied_actions:
+            return {
+                **check,
+                "error": "action_denied",
+                "previously_denied": True,
+                "violations": result.get("violations", []),
+            }
+        if result.get("allowed") == "no":
+            return {**check, "error": "action_denied", "violations": result.get("violations", [])}
+
+    return check
+
+
+def _truncate_json(obj: Any, max_chars: int) -> str:
+    text = json.dumps(obj, default=str)
+    if len(text) <= max_chars:
+        return text
+    return text[:max_chars] + f"... [truncated {len(text) - max_chars} chars]"
+
+
+def _append_jsonl(path: Path | None, row: dict[str, Any]) -> None:
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, default=str) + "\n")
+
+
+def run_v03_task(
+    task_prompt: str,
+    wm,
+    artifact: WorldModelArtifact,
+    role: str,
+    model: str,
+    output_schema: dict[str, Any] | None = None,
+    max_turns: int = 10,
+    temperature: float = 0.0,
+    chat_fn=None,
+    fork_runner=None,
+    *,
+    action_field: str | None = None,
+    target_entity_id: str | None = None,
+    max_cost_usd: float = 1.0,
+    max_tokens: int = 4096,
+    timeout_s: int = 120,
+    max_wall_s: float = 300.0,
+    max_tool_chars: int = 12000,
+    transcript_path: Path | None = None,
+) -> dict[str, Any]:
+    """Run one task using the 6 live WorldModelToolkit tools + mandatory submission gate."""
+    if not role.strip() or not wm.cutoff:
+        raise ValueError("Role and workspace cutoff_date are required")
+    if artifact.role != role or date.fromisoformat(artifact.cutoff_date) > wm.cutoff:
+        raise ValueError("Artifact outside executor scope")
+    if artifact.cutoff_date == wm.cutoff.isoformat():
+        expected_hash = build_artifact(wm, role=role, version=1).source_hash
+        if artifact.source_hash and artifact.source_hash != expected_hash:
+            raise ValueError("Artifact source_hash does not match workspace")
+
+    tk = WorldModelToolkit(wm, role=role, artifact=artifact, fork_runner=fork_runner)
+    schema = output_schema or {
+        "type": "object",
+        "properties": {
+            "answer": {"type": "string"},
+            "citations": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+            "action": {"type": "string"},
+            "entity_id": {"type": "string"},
+        },
+        "required": ["answer", "citations"],
+    }
+    tools = tk.tool_schemas() + [
+        {
+            "type": "function",
+            "function": {
+                "name": "submit_answer",
+                "description": "Submit the final structured answer with verified workspace citations.",
+                "parameters": schema,
+            },
+        }
+    ]
+    messages: list[dict[str, Any]] = [
+        {
+            "role": "system",
+            "content": _index(tk)
+            + f"\nAct as role={role}. Query the wm_* tools to verify facts, ledgers, timelines, and permissions. "
+            "Call submit_answer with real workspace record IDs in citations.",
+        },
+        {"role": "user", "content": task_prompt},
+    ]
+    key = resolve_openrouter_api_key() if chat_fn is None else ""
+    chat = chat_fn or _default_openrouter_call
+    options = prompt_cache_options(model)
+
+    counts: Counter[str] = Counter()
+    usage: Counter[str] = Counter()
+    checks: list[dict[str, Any]] = []
+    denied_actions: set[str] = set()
+    cost = 0.0
+    answer = None
+    status = "max_turns"
+    error_detail: str | None = None
+    t0 = time.monotonic()
+
+    for turn in range(max_turns):
+        if cost >= max_cost_usd:
+            status = "budget_exceeded"
+            break
+        if (time.monotonic() - t0) >= max_wall_s:
+            status = "timeout"
+            break
+
+        try:
+            response = chat(
+                dict(
+                    model=model,
+                    messages=messages.copy(),
+                    tools=tools,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    **options,
+                ),
+                key,
+                timeout_s,
+            )
+            if not isinstance(response, dict) or response.get("error"):
+                raise RuntimeError(f"API error response: {response}")
+            choices = response.get("choices") or []
+            if not choices or not isinstance(choices[0], dict) or "message" not in choices[0]:
+                raise RuntimeError(f"Malformed choices in response: {response}")
+        except Exception as exc:
+            status = "error"
+            error_detail = str(exc)
+            _append_jsonl(transcript_path, {"turn": turn, "error": error_detail})
+            break
+
+        stats = response.get("usage") or {}
+        for field in ("prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens"):
+            usage[field] += int(stats.get(field) or 0)
+        cost += float(stats.get("cost") or 0)
+
+        message = choices[0]["message"]
+        messages.append(message)
+        _append_jsonl(transcript_path, {"turn": turn, "assistant": message, "cost_usd": round(cost, 8)})
+
+        calls = message.get("tool_calls") or []
+        if not calls:
+            messages.append({"role": "user", "content": "Call submit_answer with real citations to finish."})
+            continue
+
+        submitted = False
+        for call in calls:
+            fn = call.get("function") or {}
+            name = str(fn.get("name") or "")
+            args = fn.get("arguments", {})
+            counts[name] += 1
+            if name != "submit_answer":
+                result = tk.dispatch(name, args)
+            elif submitted:
+                result = {"error": "Only one submission per turn."}
+            else:
+                submitted = True
+                try:
+                    candidate = json.loads(args) if isinstance(args, str) else args
+                except json.JSONDecodeError:
+                    candidate = None
+                cand_dict = candidate if isinstance(candidate, dict) else {}
+                result = _gate(
+                    tk,
+                    cand_dict,
+                    schema,
+                    action_field=action_field,
+                    target_entity_id=target_entity_id,
+                    prior_denied_actions=denied_actions,
+                )
+                checks.append(result)
+                if result.get("error") == "action_denied":
+                    eff_field = action_field or "action"
+                    act_val = str(cand_dict.get(eff_field) or "").strip().lower()
+                    if act_val:
+                        denied_actions.add(act_val)
+                if "error" not in result:
+                    answer = cand_dict
+                    status = "submitted"
+                elif len(checks) >= 2:
+                    status = "gate_rejected"
+                else:
+                    result["retry"] = "Fix the errors above and retry submit_answer once."
+            tool_msg = {
+                "role": "tool",
+                "tool_call_id": call.get("id", f"call_{turn}"),
+                "content": _truncate_json(result, max_tool_chars),
+            }
+            messages.append(tool_msg)
+            _append_jsonl(
+                transcript_path, {"turn": turn, "tool": name, "result_preview": tool_msg["content"][:500]}
+            )
+
+        if status != "max_turns":
+            break
+
+    usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
+    return {
+        "answer": answer,
+        "status": status,
+        "error": error_detail,
+        "model": model,
+        "role": role,
+        "artifact_version": artifact.version,
+        "artifact_source_hash": artifact.source_hash,
+        "elapsed_s": round(time.monotonic() - t0, 3),
+        "transcript": messages,
+        "tool_counts": dict(counts),
+        "usage": dict(usage),
+        "cost_usd": round(cost, 8),
+        "gate_checks": checks,
+    }

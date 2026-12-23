@@ -1672,9 +1672,15 @@ class WorldModelToolkit:
 
         try:
             return fn(**parsed)
-        except TypeError as exc:
+        except (TypeError, ValueError) as exc:
             return {
                 "error": "invalid_arguments",
+                "tool": tool_name,
+                "detail": str(exc),
+            }
+        except Exception as exc:
+            return {
+                "error": "tool_execution_error",
                 "tool": tool_name,
                 "detail": str(exc),
             }
