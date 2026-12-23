@@ -1046,6 +1046,7 @@ class ReplayGate:
         cutoff_date: str,
         *,
         evaluator: EvaluatorFn | None = None,
+        evidence_matcher: Callable[[CandidateProposal, dict[str, Any]], bool] | None = None,
         min_validation_gain: float = 0.05,
         min_support: int = 3,
         min_window_support: int = 1,
@@ -1060,6 +1061,7 @@ class ReplayGate:
         self.cutoff_date = cutoff.isoformat()
         self._cutoff = cutoff
         self.evaluator: EvaluatorFn = evaluator or _default_replay_evaluator
+        self.evidence_matcher = evidence_matcher
         self.min_validation_gain = float(min_validation_gain)
         self.min_support = int(min_support)
         self.min_window_support = int(min_window_support)
@@ -1156,6 +1158,8 @@ class ReplayGate:
         recs = self._evidence_records.get(eid, [])
         if not recs:
             return False
+        if self.evidence_matcher is not None:
+            return any(self.evidence_matcher(proposal, rec) for rec in recs)
         if proposal.kind == "rule":
             proposed_action = str(proposal.payload.get("action") or "").strip().lower()
             for rec in recs:
@@ -1567,6 +1571,7 @@ class OuterLoopEvolver:
         *,
         proposer_fn: ProposerFn | None = None,
         evaluator: EvaluatorFn | None = None,
+        evidence_matcher: Callable[[CandidateProposal, dict[str, Any]], bool] | None = None,
         min_validation_gain: float = 0.05,
         min_support: int = 3,
         min_window_support: int = 1,
@@ -1578,6 +1583,7 @@ class OuterLoopEvolver:
             raise ValueError(f"max_proposals must be >= 1, got {max_proposals}")
         self.proposer_fn = proposer_fn
         self.evaluator = evaluator
+        self.evidence_matcher = evidence_matcher
         self.min_validation_gain = float(min_validation_gain)
         self.min_support = int(min_support)
         self.min_window_support = int(min_window_support)
@@ -1709,6 +1715,7 @@ class OuterLoopEvolver:
             role,
             cutoff_iso,
             evaluator=self.evaluator,
+            evidence_matcher=self.evidence_matcher,
             min_validation_gain=self.min_validation_gain,
             min_support=self.min_support,
             min_window_support=self.min_window_support,
