@@ -269,11 +269,14 @@ def test_v03_real_norvale_end_to_end(tmp_path: Path) -> None:
 
 @pytest.mark.skipif(not BPI2019_DB.exists(), reason="Local BPI 2019 SQLite not present")
 def test_v03_real_bpi2019_end_to_end(tmp_path: Path) -> None:
-    wm = MinimalWorldModel.from_sqlite(BPI2019_DB, cutoff_date="2018-06-01", max_rows_per_table=300)
-    # Every surviving event must strictly respect cutoff_date
-    for rows in wm.tables.values():
-        for r in rows:
-            assert r["_date"] and r["_date"] <= "2018-06-01"
+    wm = MinimalWorldModel.from_sqlite(
+        BPI2019_DB, cutoff_date="2018-06-01", max_rows_per_table=300, allow_undated_master_tables=True
+    )
+    # Static master table 'cases' is preserved; every dated event strictly respects cutoff_date
+    assert "cases" in wm.tables
+    assert "events" in wm.tables
+    for r in wm.tables["events"]:
+        assert r["_date"] and r["_date"] <= "2018-06-01"
 
     art = build_artifact(wm, role="ALL", version=1)
     saved = art.save(tmp_path / "bpi_art")

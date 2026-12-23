@@ -308,6 +308,7 @@ class MinimalWorldModel:
         cutoff_date: str | None = None,
         *,
         max_rows_per_table: int = 50000,
+        allow_undated_master_tables: bool = False,
     ) -> MinimalWorldModel:
         wm = cls(source_name=str(db_path), cutoff_date=cutoff_date)
         uri = f"file:{Path(db_path).resolve()}?mode=ro"
@@ -326,15 +327,20 @@ class MinimalWorldModel:
                 if not fetched:
                     wm.hidden_or_empty_tables.add(tbl)
                     continue
+                col_names = [str(k).lower() for k in fetched[0].keys()]
+                table_has_date_col = any(
+                    any(tok in c for tok in ("date", "time", "created", "modified", "updated"))
+                    for c in col_names
+                )
                 rows: list[dict[str, Any]] = []
                 for idx, r in enumerate(fetched):
                     d = dict(r)
                     rec_d = wm._extract_row_date(d)
                     if wm.cutoff is not None:
-                        if rec_d is None:
+                        if rec_d is None and (table_has_date_col or not allow_undated_master_tables):
                             wm.quarantined_undated += 1
                             continue
-                        if rec_d > wm.cutoff or wm._has_post_cutoff_date(d):
+                        if (rec_d is not None and rec_d > wm.cutoff) or wm._has_post_cutoff_date(d):
                             wm.dropped_future += 1
                             continue
                     pid = wm._extract_primary_id(d, tbl, idx)

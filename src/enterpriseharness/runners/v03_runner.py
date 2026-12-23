@@ -125,12 +125,16 @@ def _gate(
     if missing:
         return {"error": "schema_missing_fields", "missing_fields": missing}
 
-    ids = answer.get("citations", answer.get("cited_ids", []))
-    if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i.strip() for i in ids):
-        return {"error": "invalid_citations", "message": "Provide non-empty real workspace record IDs."}
-    check: dict[str, Any] = {"citations": tk.wm.verify_citations(ids)}
-    if not check["citations"]["ok"]:
-        return {**check, "error": "invalid_citations", "message": "Cite real workspace record IDs."}
+    required_keys = set(schema.get("required") or [])
+    requires_citations = bool(required_keys & {"citations", "cited_ids", "evidence_ids"})
+    ids = answer.get("citations", answer.get("cited_ids", answer.get("evidence_ids", [])))
+    check: dict[str, Any] = {}
+    if requires_citations or ids:
+        if not isinstance(ids, list) or not ids or not all(isinstance(i, str) and i.strip() for i in ids):
+            return {"error": "invalid_citations", "message": "Provide non-empty real workspace record IDs."}
+        check["citations"] = tk.wm.verify_citations(ids)
+        if not check["citations"]["ok"]:
+            return {**check, "error": "invalid_citations", "message": "Cite real workspace record IDs."}
 
     # Determine whether an action check is required.
     eff_action_field = action_field if action_field else ("action" if "action" in answer else None)
@@ -199,6 +203,7 @@ def run_v03_task(
     timeout_s: int = 120,
     max_wall_s: float = 300.0,
     max_tool_chars: int = 12000,
+    max_submit_retries: int = 2,
     transcript_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run one task using the 6 live WorldModelToolkit tools + mandatory submission gate."""
@@ -335,10 +340,10 @@ def run_v03_task(
                 if "error" not in result:
                     answer = cand_dict
                     status = "submitted"
-                elif len(checks) >= 2:
+                elif len(checks) >= max_submit_retries:
                     status = "gate_rejected"
                 else:
-                    result["retry"] = "Fix the errors above and retry submit_answer once."
+                    result["retry"] = "Fix the errors above and retry submit_answer."
             tool_msg = {
                 "role": "tool",
                 "tool_call_id": call.get("id", f"call_{turn}"),

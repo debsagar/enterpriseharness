@@ -382,10 +382,8 @@ class WorldModelToolkit:
             dt_str = parsed_dt.isoformat() if parsed_dt else str(raw_dt or "")
 
             source_id = str(_get(ev, "source_id", "") or "").strip()
-            cid = str(
-                _get_first(
-                    ev, ("event_id", "canonical_id", "id", "source_id"), default=f"typed_event:{len(matched)}"
-                )
+            cid = source_id or str(
+                _get_first(ev, ("canonical_id", "event_id", "id"), default=f"typed_event:{len(matched)}")
             )
             ev_type = str(_get_first(ev, ("event_type", "type", "activity"), default="typed_event"))
             tbl = str(_get_first(ev, ("table", "source_table", "source"), default="artifact.typed_events"))
@@ -394,7 +392,7 @@ class WorldModelToolkit:
             ev_ids = _extract_evidence_ids(ev)
             if source_id and source_id not in ev_ids:
                 ev_ids.insert(0, source_id)
-            if cid and cid not in ev_ids:
+            if cid and not cid.startswith("evt:") and cid not in ev_ids:
                 ev_ids.append(cid)
 
             matched.append(
@@ -1627,7 +1625,63 @@ class WorldModelToolkit:
                     },
                 },
             },
+            {
+                "type": "function",
+                "function": {
+                    "name": "wm_read_record",
+                    "description": (
+                        "Read the full visible payload of a single record (email, ToDo, order, ticket) "
+                        "by exact canonical_id or native_id strictly <= cutoff_date."
+                    ),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "record_id": {
+                                "type": "string",
+                                "description": "Exact canonical_id or primary/native ID to read.",
+                            },
+                            "max_chars": {
+                                "type": "integer",
+                                "description": "Maximum characters to return (default 4000).",
+                                "default": 4000,
+                            },
+                        },
+                        "required": ["record_id"],
+                    },
+                },
+            },
         ]
+
+    def wm_read_record(self, record_id: str, max_chars: int = 4000) -> dict[str, Any]:
+        """Read-only lookup of one visible record <= cutoff_date by canonical_id or primary_id."""
+        rid = str(record_id or "").strip()
+        cap = max(200, min(int(max_chars), 16000))
+        if not rid:
+            return {"error": "empty_record_id", "found": False}
+        for tname, rows in self.wm.tables.items():
+            for row in rows:
+                cid = str(row.get("_canonical_id") or "")
+                pid = str(row.get("_primary_id") or "")
+                if rid == cid or rid == pid or (cid.endswith(f"/{rid}")):
+                    if not _date_allowed(row.get("_date"), self.wm.cutoff, require_date=False):
+                        continue
+                    clean = {k: v for k, v in row.items() if not k.startswith("_")}
+                    raw_txt = json.dumps(clean, default=str)
+                    truncated = len(raw_txt) > cap
+                    return {
+                        "found": True,
+                        "table": tname,
+                        "canonical_id": cid,
+                        "primary_id": pid,
+                        "date": str(row.get("_date") or ""),
+                        "record": clean if not truncated else raw_txt[:cap] + "... [truncated]",
+                        "truncated": truncated,
+                    }
+        return {
+            "found": False,
+            "record_id": rid,
+            "hidden_tables": sorted(self.wm.hidden_or_empty_tables),
+        }
 
     def dispatch(self, tool_name: str, arguments: dict[str, Any] | str) -> dict[str, Any]:
         """Safely parse arguments and invoke one of the 6 toolkit methods."""
@@ -1661,6 +1715,7 @@ class WorldModelToolkit:
             "wm_predict_next": self.wm_predict_next,
             "wm_check_action": self.wm_check_action,
             "wm_fork_simulate": self.wm_fork_simulate,
+            "wm_read_record": self.wm_read_record,
         }
         fn = handlers.get(tool_name)
         if fn is None:

@@ -48,7 +48,7 @@ def scripted(*steps):
 
     def chat(payload, key, timeout):
         i, (name, args) = next(calls)
-        assert len(payload["tools"]) == 7 and not key
+        assert len(payload["tools"]) == 8 and not key
         call = {"id": str(i), "type": "function", "function": {"name": name, "arguments": json.dumps(args)}}
         return {
             "choices": [{"message": {"role": "assistant", "tool_calls": [call]}}],
@@ -111,6 +111,7 @@ def test_mcp(wm):
         "wm_predict_next",
         "wm_check_action",
         "wm_fork_simulate",
+        "wm_read_record",
     }
     result = rpc("tools/call", name="wm_ledger", arguments={"entity_id": "ITEM-100"})
     assert not result["isError"]

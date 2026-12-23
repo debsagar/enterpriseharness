@@ -436,7 +436,7 @@ def test_all_six_tools_schemas_and_dispatch(tmp_path: Path) -> None:
 
     # 1. tool_schemas()
     schemas = tk.tool_schemas()
-    assert len(schemas) == 6
+    assert len(schemas) == 7
     names = {s["function"]["name"] for s in schemas}
     assert names == {
         "wm_timeline",
@@ -445,6 +445,7 @@ def test_all_six_tools_schemas_and_dispatch(tmp_path: Path) -> None:
         "wm_predict_next",
         "wm_check_action",
         "wm_fork_simulate",
+        "wm_read_record",
     }
     # role is locked at construction and not exposed as an overridable tool arg
     chk_schema = next(s for s in schemas if s["function"]["name"] == "wm_check_action")
@@ -454,7 +455,7 @@ def test_all_six_tools_schemas_and_dispatch(tmp_path: Path) -> None:
     # 2. wm_timeline with real TypedTextEvent(target_entities=[...]) and preserved source_id
     tl = tk.wm_timeline("ITEM-100", limit=30)
     assert tl["cutoff_date"] == "2027-02-12"
-    assert any(ev["canonical_id"] == "evt:qual01" for ev in tl["events"])
+    assert any(ev["canonical_id"] == "Email/EM-100" for ev in tl["events"])
     assert any(ev["canonical_id"] == "Ledger/LED-1" for ev in tl["events"])
     assert "Email/EM-100" in tl["evidence_ids"]
     dates = [ev["date"] for ev in tl["events"]]
@@ -619,7 +620,7 @@ def test_p0_typed_text_event_source_id_preserved_in_timeline(tmp_path: Path) -> 
     # Even with tight limit=1 slicing to the newest event (2027-02-10), source_id must be preserved!
     tl = tk.wm_timeline("ITEM-100", limit=1)
     assert tl["count"] == 1
-    assert tl["events"][0]["canonical_id"] == "evt:qual01"
+    assert tl["events"][0]["canonical_id"] == "Email/EM-100"
     assert tl["events"][0]["source_id"] == "Email/EM-100"
     assert "Email/EM-100" in tl["evidence_ids"]
 
@@ -849,7 +850,7 @@ def test_fork_simulate_unavailable_and_dict_artifact(tmp_path: Path) -> None:
     assert "EnterpriseEngine.fork" in sim["reason"]
 
     tl = tk.wm_timeline("ITEM-100")
-    assert any(ev["canonical_id"] == "DICT-EV-1" for ev in tl["events"])
+    assert any(ev["canonical_id"] == "Note/N-1" for ev in tl["events"])
     assert "Note/N-1" in tl["evidence_ids"]
     joins = tk.wm_joins("ITEM-100")
     assert any(lk["target_id"] == "DICT-ALIAS" for lk in joins["active_links"])
