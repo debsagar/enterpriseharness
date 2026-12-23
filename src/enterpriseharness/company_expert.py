@@ -74,6 +74,11 @@ def parse_proposals(
         if lines and lines[-1].strip() == "```":
             lines = lines[:-1]
         text = "\n".join(lines).strip()
+    if not text.startswith("{"):
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end > start:
+            text = text[start : end + 1]
     data = json.loads(text)
     if not isinstance(data, dict):
         return "", []
@@ -119,24 +124,29 @@ def parse_proposals(
 
 
 def _compact_packet_for_chat(packet: dict[str, Any], max_records: int = 80) -> dict[str, Any]:
-    """Create a token-bounded discovery digest for single-call chat proposers."""
+    """Create a token-bounded discovery digest spanning the full discovery window (recency-weighted)."""
     snaps = packet.get("snapshots_by_day") or {}
+    days = sorted(snaps.keys())
     sampled: dict[str, list[dict[str, Any]]] = {}
-    count = 0
-    for day in sorted(snaps.keys()):
-        day_rows = snaps[day]
-        if not isinstance(day_rows, list):
-            continue
-        keep = []
-        for rec in day_rows:
-            if count >= max_records:
-                break
-            keep.append(rec)
-            count += 1
-        if keep:
-            sampled[day] = keep
-        if count >= max_records:
-            break
+    if days:
+        # Round-robin from newest discovery days backward so the full date range is covered.
+        day_iters = {d: iter(snaps[d]) for d in days if isinstance(snaps[d], list)}
+        order = list(reversed(days))
+        count = 0
+        while count < max_records and order:
+            next_order = []
+            for d in order:
+                if count >= max_records:
+                    break
+                it = day_iters.get(d)
+                if it is None:
+                    continue
+                rec = next(it, None)
+                if rec is not None:
+                    sampled.setdefault(d, []).append(rec)
+                    count += 1
+                    next_order.append(d)
+            order = next_order
     return {
         "role": packet.get("role"),
         "cutoff_date": packet.get("cutoff_date"),
@@ -144,7 +154,7 @@ def _compact_packet_for_chat(packet: dict[str, Any], max_records: int = 80) -> d
         "active_rules": packet.get("active_rules", []),
         "drift_alerts": packet.get("drift_alerts", []),
         "snapshot_days": sorted(sampled.keys()),
-        "snapshots_by_day": sampled,
+        "snapshots_by_day": {d: sampled[d] for d in sorted(sampled.keys())},
     }
 
 

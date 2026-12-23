@@ -21,7 +21,7 @@
       "task_count": 12,
       "source_db": "/data/enterprise/ontology-bench/data/norvale_dev30.db",
       "questions_path": "/data/enterprise/ontology-bench/gold/questions.jsonl",
-      "filter": {"dataset": "norvale_dev30", "category": "C2"},
+      "filter": {"db": "norvale_dev30", "category": "C2"},
       "status": "active"
     },
     {

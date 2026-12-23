@@ -29,10 +29,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from enterpriseharness.harness import EnterpriseHarness
 from enterpriseharness.ocel_kg import TemporalOCELGraph
 from enterpriseharness.runners.codex_cli import build_base_prompt, execute_benchmark_run, resolve_schema_path
-from enterpriseharness.verifier import verify_prediction
 
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 _KEY_RE = re.compile(r"sk-or-v1-[A-Za-z0-9_-]{20,}")
@@ -273,6 +271,9 @@ class OpenRouterRunner:
         user_prompt = base_prompt
 
         if self.arm in ("harness", "harness_generic"):
+            from enterpriseharness.harness import EnterpriseHarness
+            from enterpriseharness.verifier import verify_prediction
+
             harness = EnterpriseHarness(
                 model=self.model,
                 schemas_dir=self.schemas_dir,

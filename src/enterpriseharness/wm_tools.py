@@ -1666,6 +1666,19 @@ class WorldModelToolkit:
                     if not _date_allowed(row.get("_date"), self.wm.cutoff, require_date=False):
                         continue
                     clean = {k: v for k, v in row.items() if not k.startswith("_")}
+                    # Also include nested child rows (e.g. PO line items, mail recipients) belonging to this record.
+                    child_records: dict[str, list[dict[str, Any]]] = {}
+                    for ctname in sorted(self.wm.child_tables):
+                        matched_children = [
+                            {ck: cv for ck, cv in cr.items() if not ck.startswith("_")}
+                            for cr in self.wm.tables.get(ctname, [])
+                            if str(cr.get("_parent_canonical_id") or "") == cid
+                            or (pid and str(cr.get("_parent_id") or "") == pid)
+                        ]
+                        if matched_children:
+                            child_records[ctname] = matched_children[:25]
+                    if child_records:
+                        clean["child_records"] = child_records
                     raw_txt = json.dumps(clean, default=str)
                     truncated = len(raw_txt) > cap
                     return {

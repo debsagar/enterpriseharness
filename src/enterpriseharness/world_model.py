@@ -659,6 +659,8 @@ class MinimalWorldModel:
             seen.add((tname, cid))
             summary = ""
             for k in (
+                "activity",
+                "Activity",
                 "subject",
                 "Subject",
                 "Title",
