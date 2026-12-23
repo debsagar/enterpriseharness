@@ -1,0 +1,167 @@
+{
+  "schema_version": "1.0",
+  "project": "EnterpriseHarness",
+  "branch": "feat/v0.3-live-wm-evolution",
+  "target_benchmarks": [
+    {
+      "id": "bench:norvale",
+      "name": "Norvale (Unified)",
+      "clock": "Prospective Event Clock + Counterfactual",
+      "status": "ready_to_unify",
+      "subsets": ["cross_system", "prospective_t3", "counterfactual_fork", "sealed_holdout"],
+      "tests_capabilities": [
+        "cap:temporal_cutoff",
+        "cap:cross_app_joins",
+        "cap:ledger_accounting",
+        "cap:text_event_extraction",
+        "cap:company_expert_onboarding",
+        "cap:action_authority_gate",
+        "cap:multi_step_dynamics",
+        "cap:counterfactual_fork"
+      ]
+    },
+    {
+      "id": "bench:bpi2019",
+      "name": "BPI Challenge 2019",
+      "clock": "Real-Company Prospective Event Clock",
+      "status": "ready_on_disk",
+      "subsets": ["po_next_activity", "po_delay_forecast"],
+      "tests_capabilities": [
+        "cap:temporal_cutoff",
+        "cap:multi_step_dynamics",
+        "cap:outer_loop_evolution",
+        "cap:drift_circuit_breaker"
+      ]
+    },
+    {
+      "id": "bench:wow",
+      "name": "World of Workflows (ServiceNow)",
+      "clock": "Prospective 1-Step Audit + Retrospective Action Prediction",
+      "status": "needs_servicenow_dev_instance",
+      "subsets": ["audit_prediction", "action_prediction"],
+      "tests_capabilities": [
+        "cap:company_expert_onboarding",
+        "cap:cross_app_joins",
+        "cap:action_authority_gate",
+        "cap:multi_step_dynamics",
+        "cap:outer_loop_evolution"
+      ]
+    }
+  ],
+  "components": [
+    {
+      "id": "comp:ingestion",
+      "file": "src/enterpriseharness/world_model.py",
+      "function": "from_jsonl_dir / from_sqlite",
+      "current_backend": "Deterministic JSONL/SQLite loader, fail-closed cutoff <= t, 0-byte -> UNKNOWN",
+      "agency_level": "deterministic",
+      "status": "built",
+      "gaps": ["Unstructured PDFs/docs/API connectors need pluggable ingestion adapters"],
+      "hillclimb_priority": "P2",
+      "upgrade_path": "Add generic connector interface (ServiceNow REST for WoW, unstructured doc chunker)"
+    },
+    {
+      "id": "comp:entity_links",
+      "file": "src/enterpriseharness/wm_artifact.py",
+      "function": "resolve_entity_links",
+      "current_backend": "Exact ID + checksum-verified 15/18-char active (>=0.9); normalized/fuzzy candidates (<0.9)",
+      "agency_level": "deterministic",
+      "status": "built",
+      "gaps": ["Integer foreign keys (Odoo/ServiceNow sys_id tables) & semantic alias resolution"],
+      "hillclimb_priority": "P2",
+      "upgrade_path": "Add schema-aware FK discovery + agent-proposed alias verification"
+    },
+    {
+      "id": "comp:company_expert_onboarder",
+      "file": "src/enterpriseharness/outer_loop.py (PROPOSED UPGRADE)",
+      "function": "company_expert_build_v1(D_t, H_t, role)",
+      "current_backend": "MISSING — currently WM_v1 is purely mechanical Python + regex cues in wm_artifact.py",
+      "agency_level": "high_agency_agent_with_deterministic_gate",
+      "status": "missing_p0",
+      "gaps": [
+        "No autonomous Company-Expert Agent exploring D_t proactively before tasks arrive",
+        "Misses implicit domain semantics (e.g. quarantine vs released meaning, review cadence, workflow side-effects in WoW)"
+      ],
+      "hillclimb_priority": "P0_HIGHEST",
+      "upgrade_path": "Give a frontier agent read-only Python/SQL/search tools over discovery history <= t to autonomously author rich WM_v1 hypotheses (typed events, ActionSpecs, invariants, workflow maps), verified through ReplayGate"
+    },
+    {
+      "id": "comp:text_events",
+      "file": "src/enterpriseharness/wm_artifact.py",
+      "function": "extract_typed_text_events",
+      "current_backend": "Regex keyword cues + negation guards",
+      "agency_level": "deterministic",
+      "status": "basic",
+      "gaps": ["Misses nuanced email/ticket decisions, conditional approvals, and policy changes"],
+      "hillclimb_priority": "P1",
+      "upgrade_path": "Upgrade to LLM / fine-tuned structured event extractor verified by exact source_id + date <= t"
+    },
+    {
+      "id": "comp:replay_gate",
+      "file": "src/enterpriseharness/outer_loop.py",
+      "function": "ReplayGate + DriftCircuitBreaker",
+      "current_backend": "Deterministic 60/20/20 split, discovery-only proposer packet, allow-listed payloads, trailing-miss drift breaker",
+      "agency_level": "deterministic_wall",
+      "status": "built",
+      "gaps": ["Needs real LLM proposer wired end-to-end and native BPI/WoW replay evaluators"],
+      "hillclimb_priority": "P0",
+      "upgrade_path": "Wire live LLM proposer_fn + add generic next-event Brier/accuracy replay evaluator for BPI 2019 & WoW"
+    },
+    {
+      "id": "comp:predict_next",
+      "file": "src/enterpriseharness/wm_tools.py",
+      "function": "wm_predict_next(entity_id, horizon_days)",
+      "current_backend": "1st-order same-table Markov counts + unconditioned 1-hop blocker list; horizon_days echoed only",
+      "agency_level": "empirical_basic",
+      "status": "basic",
+      "gaps": [
+        "Stalls on Norvale next_review_loop (3/5) and fulfilment_cohort (4/6)",
+        "Does not condition probabilities on horizon_days or neighbor blockers",
+        "Cannot model multi-step cascading workflows (WoW)"
+      ],
+      "hillclimb_priority": "P0",
+      "upgrade_path": "Upgrade backend to horizon-conditioned survival/hazard + neighbor-conditioned transitions (or Kumo Relational)"
+    },
+    {
+      "id": "comp:live_tools_wiring",
+      "file": "src/enterpriseharness/wm_tools.py + runners/",
+      "function": "WorldModelToolkit + automatic wm_check_action gate",
+      "current_backend": "6 tools built & tested offline; NOT yet wired into live OpenRouter / Codex / Claude MCP runners",
+      "agency_level": "inner_loop_runtime",
+      "status": "built_not_wired",
+      "gaps": [
+        "Live runners still use v0.2 static Turn-0 brief",
+        "wm_check_action is manual-only until wired as automatic submission gate"
+      ],
+      "hillclimb_priority": "P0",
+      "upgrade_path": "Wire WorldModelToolkit + auto wm_check_action gate into OpenRouter runner + lightweight MCP server for Codex/Claude"
+    },
+    {
+      "id": "comp:fork_simulator",
+      "file": "src/enterpriseharness/wm_tools.py",
+      "function": "wm_fork_simulate(intervention, horizon_days)",
+      "current_backend": "Thin callback hook; fails closed with unavailable when fork_runner=None",
+      "agency_level": "simulator",
+      "status": "hook_only",
+      "gaps": [
+        "Not yet connected to EnterpriseEngine.fork()",
+        "Intervention schema is untyped dict; needs strict typed intervention schema + budget cap"
+      ],
+      "hillclimb_priority": "P1",
+      "upgrade_path": "Wire EnterpriseEngine.fork() with strict typed intervention schema for Norvale counterfactual_fork subset"
+    }
+  ],
+  "edges": [
+    {"from": "comp:ingestion", "to": "comp:entity_links", "relation": "feeds_into"},
+    {"from": "comp:ingestion", "to": "comp:company_expert_onboarder", "relation": "feeds_into"},
+    {"from": "comp:company_expert_onboarder", "to": "comp:replay_gate", "relation": "proposes_updates_to"},
+    {"from": "comp:text_events", "to": "comp:replay_gate", "relation": "supplies_evidence_to"},
+    {"from": "comp:replay_gate", "to": "comp:live_tools_wiring", "relation": "publishes_immutable_WM_v"},
+    {"from": "comp:predict_next", "to": "comp:live_tools_wiring", "relation": "exposed_as_tool"},
+    {"from": "comp:fork_simulator", "to": "comp:live_tools_wiring", "relation": "exposed_as_tool"},
+    {"from": "comp:company_expert_onboarder", "to": "bench:norvale", "relation": "hillclimb_lever_for"},
+    {"from": "comp:company_expert_onboarder", "to": "bench:wow", "relation": "hillclimb_lever_for"},
+    {"from": "comp:predict_next", "to": "bench:bpi2019", "relation": "hillclimb_lever_for"},
+    {"from": "comp:predict_next", "to": "bench:norvale", "relation": "hillclimb_lever_for"}
+  ]
+}
