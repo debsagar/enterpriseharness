@@ -111,7 +111,9 @@ def _index(tk: WorldModelToolkit) -> str:
     actions = [
         a.name
         for a in tk.artifact.actions
-        if not a.retired and _date_allowed(a.learned_at, tk.wm.cutoff, require_date=False)
+        if not a.retired
+        and _date_allowed(a.learned_at, tk.wm.cutoff, require_date=False)
+        and _date_allowed(a.valid_from, tk.wm.cutoff, require_date=False)
     ]
     hidden = sorted(tk.wm.hidden_or_empty_tables | set(tk.artifact.hidden_tables))
     lines = [
@@ -183,6 +185,8 @@ def _gate(
                 "violations": result.get("violations", []),
             }
         if result.get("allowed") == "no":
+            if prior_denied_actions is not None:
+                prior_denied_actions.add(deny_key)
             return {**check, "error": "action_denied", "violations": result.get("violations", [])}
 
     return check
@@ -213,14 +217,6 @@ def _extract_json_object(text: str) -> dict[str, Any] | None:
         parsed = json.loads(raw)
         return parsed if isinstance(parsed, dict) else None
     except json.JSONDecodeError:
-        pass
-    m = re.search(r"\{.*\}", raw, flags=re.DOTALL)
-    if not m:
-        return None
-    try:
-        parsed = json.loads(m.group(0))
-        return parsed if isinstance(parsed, dict) else None
-    except json.JSONDecodeError:
         return None
 
 
@@ -242,6 +238,7 @@ def run_v03_task(
     include_brief: bool = True,
     max_cost_usd: float = 1.0,
     max_tokens: int | None = None,
+    reasoning_effort: str | None = None,
     timeout_s: int = 120,
     max_wall_s: float = 900.0,
     max_tool_chars: int = 12000,
@@ -324,6 +321,9 @@ def run_v03_task(
     key = resolve_openrouter_api_key() if chat_fn is None else ""
     chat = chat_fn or _default_openrouter_call
     options = prompt_cache_options(model)
+    if reasoning_effort:
+        options["reasoning"] = {"effort": reasoning_effort}
+        options["provider"] = {"require_parameters": True}
 
     counts: Counter[str] = Counter()
     usage: Counter[str] = Counter()
@@ -343,6 +343,14 @@ def run_v03_task(
             status = "timeout"
             break
 
+        if turn and turn == max_turns - 1:
+            messages.append(
+                {
+                    "role": "user",
+                    "content": "Final turn next. Call submit_answer now with your best grounded answer and exact citations.",
+                }
+            )
+
         try:
             payload: dict[str, Any] = dict(
                 model=model,
@@ -357,25 +365,32 @@ def run_v03_task(
             response = chat(payload, key, timeout_s)
             if not isinstance(response, dict) or response.get("error"):
                 raise RuntimeError(f"API error response: {response}")
-            choices = response.get("choices") or []
-            if not choices or not isinstance(choices[0], dict) or "message" not in choices[0]:
-                raise RuntimeError(f"Malformed choices in response: {response}")
+            stats = response.get("usage") or {}
+            cost += float(stats.get("cost") or 0)
+            for field, detail in (
+                ("cached_tokens", "prompt_tokens_details"),
+                ("reasoning_tokens", "completion_tokens_details"),
+            ):
+                usage[field] += int(stats.get(field) or (stats.get(detail) or {}).get(field) or 0)
+            for field in ("prompt_tokens", "completion_tokens"):
+                usage[field] += int(stats.get(field) or 0)
+            message = response["choices"][0]["message"]
+            if not isinstance(message, dict):
+                raise ValueError("Malformed assistant message")
+            calls = message.get("tool_calls") or []
+            if not isinstance(calls, list) or any(
+                not isinstance(c, dict) or not isinstance(c.get("function"), dict) for c in calls
+            ):
+                raise ValueError("Malformed tool calls")
         except Exception as exc:
             status = "error"
             error_detail = str(exc)
             _append_jsonl(transcript_path, {"turn": turn, "error": error_detail})
             break
 
-        stats = response.get("usage") or {}
-        for field in ("prompt_tokens", "completion_tokens", "cached_tokens", "reasoning_tokens"):
-            usage[field] += int(stats.get(field) or 0)
-        cost += float(stats.get("cost") or 0)
-
-        message = choices[0]["message"]
         messages.append(message)
         _append_jsonl(transcript_path, {"turn": turn, "assistant": message, "cost_usd": round(cost, 8)})
 
-        calls = message.get("tool_calls") or []
         if not calls:
             plain = _extract_json_object(message.get("content") or "")
             if plain is not None:
@@ -457,19 +472,6 @@ def run_v03_task(
                         prior_denied_actions=denied_actions,
                     )
                 checks.append(result)
-                if result.get("error") == "action_denied":
-                    eff_field = action_field or "action"
-                    act_val = str(cand_dict.get(eff_field) or "").strip().lower()
-                    eff_ent = (
-                        target_entity_id
-                        or (
-                            str(cand_dict.get("entity_id")).strip()
-                            if isinstance(cand_dict.get("entity_id"), str)
-                            else ""
-                        )
-                    ).lower()
-                    if act_val:
-                        denied_actions.add((act_val, eff_ent))
                 if "error" not in result:
                     answer = cand_dict
                     status = "submitted"
@@ -498,20 +500,13 @@ def run_v03_task(
 
         if status != "max_turns":
             break
-        if turn == max_turns - 2:
-            messages.append(
-                {
-                    "role": "user",
-                    "content": "Final turn next. Call submit_answer now with your best grounded answer and exact citations.",
-                }
-            )
-
     usage["total_tokens"] = usage["prompt_tokens"] + usage["completion_tokens"]
     return {
         "answer": answer,
         "status": status,
         "error": error_detail,
         "model": model,
+        "reasoning_effort": reasoning_effort,
         "role": role,
         "artifact_version": artifact.version,
         "artifact_source_hash": artifact.source_hash,

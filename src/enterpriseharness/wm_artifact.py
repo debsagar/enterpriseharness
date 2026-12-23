@@ -218,6 +218,7 @@ class ActionSpec:
     learned_at: str = ""
     retired: bool = False
     required_tables: list[str] = field(default_factory=list)
+    valid_from: str = ""
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -233,6 +234,7 @@ class ActionSpec:
             evidence_ids=[str(x) for x in data.get("evidence_ids", [])],
             learned_at=str(data.get("learned_at", "")),
             retired=bool(data.get("retired", False)),
+            valid_from=str(data.get("valid_from") or ""),
             required_tables=[str(x) for x in data.get("required_tables", [])],
         )
 

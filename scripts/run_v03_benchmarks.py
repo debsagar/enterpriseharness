@@ -81,7 +81,7 @@ def _load_norvale_snapshots(role: str, cutoff: str, after: str = "") -> dict[str
 
 ERP_DIR = WOW_DIR.parent / "erp-bench"
 FAILED = {"error", "timeout", "budget_exceeded"}
-RUNNER_REV = "v0.3-parity-r1"
+RUNNER_REV = "v0.3-parity-r2"
 
 
 def _inputs():
@@ -99,8 +99,7 @@ def preflight(benchmark):
     for path, directory in [
         (NORVALE_MANIFEST, False),
         (DEFAULT_RUN_DIR, True),
-        (BPI2019_DB, False),
-        (ERP_DIR, True),
+        *([(BPI2019_DB, False)] if benchmark == "bpi2019" else []),
         (V02_REGISTRY, False),
     ]:
         if not (path.is_dir() if directory else path.is_file()):
@@ -118,6 +117,23 @@ def preflight(benchmark):
                 errors.append(f"Missing sandbox {sandboxes / tid}")
             count += 1
         _matrix_root()
+        if benchmark == "norvale":
+            from enterpriseharness.runners.openrouter import _exec_tool
+
+            probe = _exec_tool(
+                "run_python",
+                {
+                    "code": (
+                        "import os, pathlib; "
+                        "assert 'OPENROUTER_API_KEY' not in os.environ; "
+                        "assert os.statvfs('.').f_flag & os.ST_RDONLY; "
+                        "print(pathlib.Path('README.md').read_text().splitlines()[0])"
+                    )
+                },
+                sandboxes / tasks[0]["task_id"],
+            )
+            if probe != "Task ID: " + tasks[0]["task_id"]:
+                errors.append(f"Isolated workspace check failed: {probe}")
     except Exception as exc:
         errors.append(f"{type(exc).__name__}: {exc}")
     try:
@@ -186,7 +202,50 @@ def _recent(previous, snaps, cutoff, verifier):
     return outcomes
 
 
-def _cycle(wm, previous, snaps, role, cutoff, model, spend):
+def _propose(messages, model, spend, remaining):
+    from enterpriseharness.company_expert import parse_proposals
+    from enterpriseharness.runners.openrouter import prompt_cache_options
+
+    start = spend["proposer"]
+    for attempt in range(2):
+        if spend["proposer"] - start >= remaining:
+            raise BudgetExceeded()
+        response = _default_openrouter_call(
+            dict(
+                model=model,
+                messages=messages,
+                response_format={"type": "json_object"},
+                max_tokens=4096,
+                **prompt_cache_options(model),
+            ),
+            resolve_openrouter_api_key(),
+            180,
+        )
+        spend["proposer"] += float((response.get("usage") or {}).get("cost") or 0)
+        if response.get("error"):
+            raise RuntimeError(str(response["error"]))
+        try:
+            raw = response["choices"][0]["message"]["content"]
+            data = json.loads(raw)
+            if not isinstance(data, dict) or not isinstance(data.get("proposals"), list):
+                raise ValueError("expected a proposals array")
+            _, parsed = parse_proposals(raw, proposer=f"company_expert:{model}")
+            if data["proposals"] and not parsed:
+                raise ValueError("no usable proposals")
+            return raw
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            if attempt:
+                raise ValueError(f"Malformed proposer response after retry: {exc}") from exc
+            messages = [
+                *messages,
+                {
+                    "role": "user",
+                    "content": "Return only a valid JSON object with a proposals array. Keep it short enough to fit.",
+                },
+            ]
+
+
+def _cycle(wm, previous, snaps, role, cutoff, model, spend, remaining):
     base = build_artifact(wm, role=role)
     if previous:
         base = replace(
@@ -210,31 +269,7 @@ def _cycle(wm, previous, snaps, role, cutoff, model, spend):
     if not path.exists():
 
         def chat(messages):
-            from enterpriseharness.company_expert import parse_proposals
-            from enterpriseharness.runners.openrouter import prompt_cache_options
-
-            response = _default_openrouter_call(
-                dict(
-                    model=model,
-                    messages=messages,
-                    response_format={"type": "json_object"},
-                    max_tokens=4096,
-                    **prompt_cache_options(model),
-                ),
-                resolve_openrouter_api_key(),
-                180,
-            )
-            spend["proposer"] += float((response.get("usage") or {}).get("cost") or 0)
-            if response.get("error"):
-                raise RuntimeError(str(response["error"]))
-            raw = response["choices"][0]["message"]["content"] or ""
-            try:
-                _summary, parsed = parse_proposals(raw, proposer=f"company_expert:{model}")
-            except Exception as exc:
-                raise ValueError(f"Malformed proposer response ({exc}): {raw[:200]!r}") from exc
-            if not isinstance(parsed, list):
-                raise ValueError(f"Malformed proposer response: {raw[:200]!r}")
-            return raw
+            return _propose(messages, model, spend, remaining)
 
         proposer = CompanyExpertProposer(mode="chat", model=model, chat_fn=chat)
         verifier = TextEventReplayVerifier()
@@ -328,13 +363,13 @@ def _monitor(run_dir, rec, fail_fast):
     return False
 
 
-def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spend):
+def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spend, reasoning_effort=None):
     tid = task["task_id"]
     path = run_dir / f"{tid}.json"
     schema = json.loads(resolve_schema_path(task, schemas).read_text())
     schema.pop("$schema", None)
     base_prompt = build_base_prompt(task)
-    identity = _digest([RUNNER_REV, token, task, schema, model, key, 16, True])
+    identity = _digest([RUNNER_REV, token, task, schema, model, key, 16, True, reasoning_effort])
     if path.exists():
         old = json.loads(path.read_text())
         if old.get("identity") == identity and old["status"] not in FAILED:
@@ -350,6 +385,7 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
         model=model,
         output_schema=schema,
         max_turns=16,
+        reasoning_effort=reasoning_effort,
         action_field="action" if (has_action and target_entity) else None,
         target_entity_id=target_entity,
         brief_query=task["prompt"],
@@ -381,7 +417,15 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
 
 
 def run_norvale(
-    models, *, proposer_model, max_usd, limit, workers, fail_fast=True, out_subdir="norvale_parity_r1"
+    models,
+    *,
+    proposer_model,
+    max_usd,
+    limit,
+    workers,
+    fail_fast=True,
+    out_subdir="norvale_parity_r2",
+    reasoning_effort=None,
 ):
     # Sequential execution keeps the shared budget and stop decision synchronous.
     tasks, keys, schemas, sandboxes = _inputs()
@@ -401,6 +445,7 @@ def run_norvale(
         for role, timeline in sorted(groups.items()):
             previous = None
             snaps = {}
+            failed_cutoff = None
             for cutoff, batch in sorted(timeline.items()):
                 for index, task in enumerate(batch):
                     tid = task["task_id"]
@@ -408,6 +453,8 @@ def run_norvale(
                     try:
                         if remaining <= 0:
                             raise BudgetExceeded()
+                        if failed_cutoff:
+                            raise RuntimeError(f"Missing parent cycle for {role} at {failed_cutoff}")
                         sb = sandboxes / tid
                         wm = MinimalWorldModel.from_jsonl_dir(sb, cutoff_date=cutoff)
                         if index == 0:
@@ -417,7 +464,7 @@ def run_norvale(
                                 )
                             )
                             previous, report, token = _cycle(
-                                wm, previous, snaps, role, cutoff, proposer_model, spend
+                                wm, previous, snaps, role, cutoff, proposer_model, spend, remaining
                             )
                             cycles.append(report)
                         available = remaining - (sum(spend.values()) - before)
@@ -435,6 +482,7 @@ def run_norvale(
                             available,
                             token,
                             spend,
+                            reasoning_effort,
                         )
                     except Exception as exc:
                         rec = dict(
@@ -447,7 +495,7 @@ def run_norvale(
                         rec["cost_usd"] = sum(spend.values()) - before
                         # A failed cycle leaves no valid parent for this timeline.
                         if index == 0 and (previous is None or previous.cutoff_date != cutoff):
-                            fail_fast = True
+                            failed_cutoff = failed_cutoff or cutoff
                     remaining -= sum(spend.values()) - before
                     records.append(rec)
                     stopped = _monitor(run_dir, rec, fail_fast)
@@ -635,8 +683,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--benchmark", choices=["norvale", "bpi2019", "wow"], required=True)
     parser.add_argument("--models", default="anthropic/claude-haiku-5.5,openai/gpt-6-luna")
+    parser.add_argument("--reasoning-effort", choices=["high"])
     parser.add_argument("--proposer", default="openai/gpt-6.1-terra")
-    parser.add_argument("--out-subdir", default="norvale_parity_r1")
+    parser.add_argument("--out-subdir", default="norvale_parity_r2")
     parser.add_argument("--max-usd", type=float, default=5.0)
     parser.add_argument("--limit", type=int, default=None)
     parser.add_argument(
@@ -673,6 +722,7 @@ def main() -> None:
             workers=args.workers,
             fail_fast=args.fail_fast,
             out_subdir=args.out_subdir,
+            reasoning_effort=args.reasoning_effort,
         )
     else:
         out = run_bpi2019(models, max_usd=args.max_usd, limit=args.limit or 60, fail_fast=args.fail_fast)

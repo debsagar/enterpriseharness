@@ -9,7 +9,8 @@ Enterprise software records the **State Clock** (current database snapshots). Op
 Replaces earlier Norvale-specific `replay.py` heuristics and per-benchmark adapters with one unified, zero-hardcoding pipeline that ingests **either** multi-app JSONL workspaces (e.g., Norvale 9-app exports) **or** arbitrary SQLite databases (e.g., CRMArena-Pro Salesforce, BPI Challenge 2019, Norvale `dev30`):
 
 1. **Cutoff-Enforced Context Factory (`from_jsonl_dir`, `from_sqlite`):**
-   - Auto-discovers all tables/JSONLs, drops records with `date > cutoff_date`, quarantines undated JSONL rows (fail-closed), and records 0-byte role-hidden tables as `UNKNOWN` (never `0`).
+   - Auto-discovers all tables/JSONLs, drops records observed or edited after the cutoff, quarantines undated JSONL rows (fail-closed), and records 0-byte role-hidden tables as `UNKNOWN` (never `0`).
+   - For JSONL exports with both `business_date` and `creation`, a bare `date` may be a deadline. Explicit event and modification timestamps still govern visibility.
    - Generically normalizes nested list-of-dicts arrays (e.g., order line items) into virtual child tables (`self.child_tables`) without misclassifying custom SaaS tables (e.g., Salesforce `*__c`).
 2. **Auto-Discovered Value-Overlap Join Graph (`_discover_joins`):**
    - Inverts identifier-like string columns across all tables to find exact value-set intersections (`O(N)` inverted index, zero hardcoded join bridges).
@@ -43,3 +44,7 @@ Replaces earlier Norvale-specific `replay.py` heuristics and per-benchmark adapt
 | **Automatic Rule Induction from Employee History** | **Proposed (`v0.3`)** | Mine & validate candidate rule cards on historical cutoffs (`<= t` fit, `t+1..t+k` replay score) with zero answer-key access |
 | **Counterfactual Interventions (`Engine.fork()`)** | **Proposed (`v0.3`)** | Evaluate *"what if we change a policy or intervene at `t`?"* using [EnterpriseEngine](https://github.com/debsagar/enterpriseengine) branching (not possible on static logs like BPI 2019 or CRMArena) |
 | **External Prospective Benchmark Expansion** | **Proposed (`v0.3`)** | Add **World of Workflows** (`arXiv:2601.22130`) and **Era by Eon** (`arXiv:2609.30055`, pending data access), plus held-out Norvale dates and a second EnterpriseEngine company (Managed Services) |
+
+## Norvale v0.3 execution
+
+The runner requires local Docker with the Python 3.12 slim image already installed. Each Python call runs without networking as an unprivileged user with a read-only task mount. Preflight checks this path before any model request. Malformed proposer JSON gets one retry within the remaining budget. If both attempts fail, dependent tasks cannot reuse an older parent. With fail-fast disabled, independent timelines can continue. Revision r2 writes separate task results under `norvale_parity_r2`.

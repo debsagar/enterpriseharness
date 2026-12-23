@@ -526,3 +526,49 @@ def test_real_norvale_t3_0020_newest_po_survives_truncation() -> None:
     wm_prev = MinimalWorldModel.from_jsonl_dir(REAL_T3_0020, cutoff_date="2027-02-22")
     tk_prev = WorldModelToolkit(wm_prev, role="SC_MGR", artifact=build_artifact(wm_prev, role="SC_MGR"))
     assert "PUR-ORD-2027-00071" not in _truncate_json(tk_prev.wm_ledger("OIL"), 12000)
+
+
+def test_scheduled_date_does_not_hide_observed_record(tmp_path):
+    rows = [
+        dict(
+            native_id=name,
+            canonical_id=f"Tasks/{name}",
+            business_date="2027-02-10",
+            payload=dict(creation="2027-02-10", date="2027-02-11", modified=modified),
+        )
+        for name, modified in [("visible", "2027-02-10"), ("edited", "2027-02-11")]
+    ]
+    _write_jsonl(tmp_path / "Tasks.jsonl", rows)
+    wm = MinimalWorldModel.from_jsonl_dir(tmp_path, cutoff_date="2027-02-10")
+    assert wm.verify_citations(["Tasks/visible"])["ok"]
+    assert not wm.verify_citations(["Tasks/edited"])["ok"]
+
+
+@pytest.mark.skipif(not REAL_T3_0020.is_dir(), reason="External Norvale sandboxes not present")
+def test_real_live_order_in_brief():
+    root = REAL_T3_0020.parent
+    wm = MinimalWorldModel.from_jsonl_dir(root / "T3-0004", cutoff_date="2027-03-04")
+    rows = wm.linked_order_or_line_rows("OIL", limit=8)
+    assert "PUR-ORD-2027-00071" in {r["parent_id"] for r in rows}
+
+
+@pytest.mark.skipif(not REAL_T3_0020.is_dir(), reason="External Norvale sandboxes not present")
+def test_cutoff_day_assignments_remain_citable_across_workspaces():
+    checked = 0
+    for workspace in sorted(REAL_T3_0020.parent.glob("T3-*")):
+        lines = (workspace / "README.md").read_text().splitlines()
+        cutoff = next(line.split(": ")[1] for line in lines if line.startswith("Cutoff Date: "))
+        records = map(json.loads, (workspace / "erp/ToDo.jsonl").read_text().splitlines())
+        ids = [
+            r["canonical_id"]
+            for r in records
+            if r["business_date"] == cutoff
+            and r["payload"].get("date", "") > cutoff
+            and r["payload"]["modified"][:10] <= cutoff
+        ]
+        if ids:
+            wm = MinimalWorldModel.from_jsonl_dir(workspace, cutoff_date=cutoff)
+            for record_id in ids:
+                assert wm.verify_citations([record_id])["ok"], (workspace.name, record_id)
+            checked += len(ids)
+    assert checked > 0

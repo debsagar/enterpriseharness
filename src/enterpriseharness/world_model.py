@@ -395,6 +395,15 @@ class MinimalWorldModel:
             if k.startswith("_"):
                 continue
             kl = k.lower()
+            # A bare date can be a deadline when the export dates observation and creation.
+            # Explicit event and edit timestamps still apply.
+            if (
+                kl == "date"
+                and "_canonical_id" in row
+                and parse_iso_date(row.get("business_date"))
+                and parse_iso_date(row.get("creation"))
+            ):
+                continue
             if kl in _DATE_FIELD_CANDIDATES_LOWER or (
                 any(tok in kl for tok in _OBSERVED_DATE_KEY_TOKENS)
                 and not any(skip in kl for skip in _PLANNED_DATE_KEY_TOKENS)
@@ -642,8 +651,8 @@ class MinimalWorldModel:
                     "numeric_fields": nums,
                 }
             )
-        results.sort(key=lambda r: (r["date"], str(r["parent_id"])))
-        return results[-limit:]
+        results.sort(key=lambda r: (r["parent_status"].lower() != "draft", r["date"], str(r["parent_id"])))
+        return sorted(results[-limit:], key=lambda r: (r["date"], str(r["parent_id"])))
 
     def object_timeline(self, entity_id: str, *, limit: int = 12) -> list[dict[str, Any]]:
         """Chronological dated events touching `entity_id` across ALL tables <= cutoff."""

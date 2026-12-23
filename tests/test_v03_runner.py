@@ -317,3 +317,17 @@ def test_api_error_returns_partial_transcript_instead_of_crashing(wm):
     assert res["status"] == "error"
     assert "rate_limited" in (res["error"] or "")
     assert len(res["transcript"]) == 2
+
+
+def test_action_effective_date_survives_loading_and_limits_prompt(wm):
+    from enterpriseharness.runners.v03_runner import _index
+
+    def action(name, effective):
+        return ActionSpec.from_dict(
+            dict(name=name, target_type="item", learned_at="2026-01-01", valid_from=effective)
+        )
+
+    artifact = build_artifact(wm, "INTERN", actions=[action("today", DAY), action("later", "2026-01-03")])
+    tk = WorldModelToolkit(wm, role="INTERN", artifact=artifact)
+    assert "Known Actions: today" in _index(tk).splitlines()
+    assert artifact.actions[1].to_dict()["valid_from"] == "2026-01-03"

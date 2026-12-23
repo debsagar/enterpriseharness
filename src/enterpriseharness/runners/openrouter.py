@@ -19,7 +19,6 @@ import json
 import os
 import re
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.request
@@ -99,22 +98,52 @@ def _exec_tool(
 
     if name == "run_python":
         code = str(args.get("code") or "")
-        # Block obvious parent-directory traversal outside the sandbox
-        if ".." in code or "answer_key" in code:
-            return "ERROR: path traversal (`..`) and external answer_key access are forbidden."
+        # Only the selected task is visible. Never fall back to host Python.
         try:
             proc = subprocess.run(
-                [sys.executable, "-I", "-c", code],
-                cwd=sandbox_dir,
+                [
+                    "docker",
+                    "run",
+                    "--rm",
+                    "--pull=never",
+                    "--network=none",
+                    "--read-only",
+                    "--user=65534:65534",
+                    "--cap-drop=ALL",
+                    "--security-opt=no-new-privileges",
+                    "--pids-limit=32",
+                    "--memory=512m",
+                    "--cpus=1",
+                    "--log-driver=none",
+                    "--mount",
+                    f"type=bind,src={sandbox_dir.resolve()},dst=/workspace,readonly",
+                    "--workdir=/workspace",
+                    "python:3.12-slim",
+                    "timeout",
+                    "-k",
+                    "1",
+                    "20",
+                    "python",
+                    "-IB",
+                    "-c",
+                    code,
+                ],
                 capture_output=True,
                 text=True,
-                timeout=20,
+                timeout=30,
+                errors="replace",
                 check=False,
             )
+            if proc.returncode in (124, 137):
+                return "ERROR: isolated Python timed out or exceeded memory"
+            if proc.returncode:
+                return f"ERROR: isolated Python exited {proc.returncode}: {proc.stderr}"[:_MAX_TOOL_CHARS]
             combined = (proc.stdout or "") + (f"\nSTDERR:\n{proc.stderr}" if proc.stderr else "")
             return (combined.strip() or "(no output)")[:_MAX_TOOL_CHARS]
         except subprocess.TimeoutExpired:
-            return "ERROR: python snippet timed out after 20s"
+            return "ERROR: isolated Python timed out"
+        except OSError as exc:
+            return f"ERROR: isolated Python unavailable: {exc}"
 
     return f"ERROR: unknown tool {name!r}"
 
