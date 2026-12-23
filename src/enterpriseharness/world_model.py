@@ -34,12 +34,64 @@ _DATE_FIELD_CANDIDATES = (
     "report_date",
     "date",
     "effective_at",
+    "event_time",
+    "event_date",
+    "eventdate",
+    "timestamp",
+    "created_at",
+    "created_date",
     "CreatedDate",
     "MessageDate",
     "ActivityDate",
     "CloseDate",
     "LastModifiedDate",
     "creation",
+)
+
+_DATE_FIELD_CANDIDATES_LOWER = tuple(k.lower() for k in _DATE_FIELD_CANDIDATES)
+
+_OBSERVED_DATE_KEY_TOKENS = (
+    "modified",
+    "updated",
+    "closed",
+    "created",
+    "creation",
+    "event_time",
+    "event_date",
+    "eventdate",
+    "timestamp",
+    "posting_date",
+    "transaction_date",
+    "business_date",
+    "report_date",
+    "effective_at",
+    "messagedate",
+    "activitydate",
+    "closedate",
+    "lastmodifieddate",
+    "systemmodstamp",
+    "completed_at",
+    "completed_date",
+    "resolved_at",
+    "resolved_date",
+    "submitted_at",
+    "cancelled_at",
+    "canceled_at",
+    "deleted_at",
+)
+
+_PLANNED_DATE_KEY_TOKENS = (
+    "due",
+    "expect",
+    "schedul",
+    "expir",
+    "valid_until",
+    "valid_to",
+    "deadline",
+    "required_by",
+    "delivery_date",
+    "target_date",
+    "planned",
 )
 
 _ID_FIELD_CANDIDATES = (
@@ -214,7 +266,7 @@ class MinimalWorldModel:
                     if rec_d is None:
                         wm.quarantined_undated += 1
                         continue
-                    if rec_d > wm.cutoff:
+                    if rec_d > wm.cutoff or wm._has_post_cutoff_date(flat):
                         wm.dropped_future += 1
                         continue
                 flat["_date"] = rec_d.isoformat() if rec_d else ""
@@ -240,9 +292,7 @@ class MinimalWorldModel:
                             }
                             child_rows[f"{tname}__{k}"].append(crow)
 
-            if not rows:
-                wm.hidden_or_empty_tables.add(rel)
-            else:
+            if rows:
                 wm.tables[tname] = rows
                 for cname, crows in child_rows.items():
                     wm.tables[cname] = crows
@@ -280,9 +330,13 @@ class MinimalWorldModel:
                 for idx, r in enumerate(fetched):
                     d = dict(r)
                     rec_d = wm._extract_row_date(d)
-                    if wm.cutoff is not None and rec_d is not None and rec_d > wm.cutoff:
-                        wm.dropped_future += 1
-                        continue
+                    if wm.cutoff is not None:
+                        if rec_d is None:
+                            wm.quarantined_undated += 1
+                            continue
+                        if rec_d > wm.cutoff or wm._has_post_cutoff_date(d):
+                            wm.dropped_future += 1
+                            continue
                     pid = wm._extract_primary_id(d, tbl, idx)
                     d["_primary_id"] = pid
                     d["_canonical_id"] = f"{tbl}/{pid}"
@@ -290,8 +344,6 @@ class MinimalWorldModel:
                     rows.append(d)
                 if rows:
                     wm.tables[tbl] = rows
-                else:
-                    wm.hidden_or_empty_tables.add(tbl)
         finally:
             conn.close()
 
@@ -322,11 +374,29 @@ class MinimalWorldModel:
 
     @staticmethod
     def _extract_row_date(row: dict[str, Any]) -> date | None:
-        for key in _DATE_FIELD_CANDIDATES:
-            d = parse_iso_date(row.get(key))
-            if d is not None:
-                return d
+        lower_map = {k.lower(): v for k, v in row.items()}
+        for key in _DATE_FIELD_CANDIDATES_LOWER:
+            if key in lower_map:
+                d = parse_iso_date(lower_map[key])
+                if d is not None:
+                    return d
         return None
+
+    def _has_post_cutoff_date(self, row: dict[str, Any]) -> bool:
+        if self.cutoff is None:
+            return False
+        for k, v in row.items():
+            if k.startswith("_"):
+                continue
+            kl = k.lower()
+            if kl in _DATE_FIELD_CANDIDATES_LOWER or (
+                any(tok in kl for tok in _OBSERVED_DATE_KEY_TOKENS)
+                and not any(skip in kl for skip in _PLANNED_DATE_KEY_TOKENS)
+            ):
+                d = parse_iso_date(v)
+                if d is not None and d > self.cutoff:
+                    return True
+        return False
 
     # ------------------------------------------------------------------
     # 2. Index Building + Auto-Discovered Value-Overlap Join Graph

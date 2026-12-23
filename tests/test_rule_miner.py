@@ -59,13 +59,14 @@ def test_sqlite_length_discovery_and_diversity(tmp_path):
         db.execute("create table a (Id text, prose text, date text)")
         db.executemany(
             "insert into a values (?,?,?)",
-            [(str(i), f"This is a long narrative with a distinct number {i}", None) for i in range(40)],
+            [(str(i), f"This is a long narrative with a distinct number {i}", CUTOFF) for i in range(40)],
         )
         db.execute(
-            "insert into a values ('x','All changes must undergo independent review before use.',NULL)"
+            "insert into a values ('x','All changes must undergo independent review before use.',?)",
+            (CUTOFF,),
         )
-        db.execute("create table b (Id text, title text)")
-        db.execute("insert into b values ('y','Require review')")
+        db.execute("create table b (Id text, title text, date text)")
+        db.execute("insert into b values ('y','Require review',?)", (CUTOFF,))
     wm = MinimalWorldModel.from_sqlite(path, CUTOFF)
 
     def chat(messages):
