@@ -331,3 +331,26 @@ def test_action_effective_date_survives_loading_and_limits_prompt(wm):
     tk = WorldModelToolkit(wm, role="INTERN", artifact=artifact)
     assert "Known Actions: today" in _index(tk).splitlines()
     assert artifact.actions[1].to_dict()["valid_from"] == "2026-01-03"
+
+
+@pytest.mark.parametrize("missing", ["workspace", "list_files", "read_file", "run_python"])
+def test_required_workspace_fails_before_transport(wm, tmp_path, monkeypatch, missing):
+    from enterpriseharness.runners import v03_runner
+
+    build = v03_runner._build_tools_spec
+    monkeypatch.setattr(
+        v03_runner,
+        "_build_tools_spec",
+        lambda schema: [t for t in build(schema) if t["function"]["name"] != missing],
+    )
+    with pytest.raises(ValueError, match="workspace" if missing == "workspace" else missing):
+        run_v03_task(
+            "Balance?",
+            wm,
+            build_artifact(wm, "INTERN"),
+            "INTERN",
+            "mock",
+            workspace_dir=None if missing == "workspace" else tmp_path,
+            require_workspace=True,
+            chat_fn=lambda *_: pytest.fail("Unexpected model call"),
+        )

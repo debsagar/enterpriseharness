@@ -245,6 +245,7 @@ def run_v03_task(
     max_submit_retries: int = 2,
     transcript_path: Path | None = None,
     workspace_dir: Path | None = None,
+    require_workspace: bool = False,
 ) -> dict[str, Any]:
     """Run one task using live WorldModelToolkit tools + optional workspace tools + mandatory gate."""
     if not role.strip() or not wm.cutoff:
@@ -293,6 +294,14 @@ def run_v03_task(
             }
         ]
     )
+    if require_workspace:
+        if workspace_dir is None or not workspace_dir.is_dir():
+            raise ValueError("Required workspace unavailable")
+        missing = {"list_files", "read_file", "run_python", "submit_answer"} - {
+            tool["function"]["name"] for tool in tools
+        }
+        if missing:
+            raise ValueError(f"Missing required workspace tools: {sorted(missing)}")
     ws_hint = (
         " You also have list_files, read_file, and run_python to inspect raw workspace files and run exact arithmetic."
         if workspace_dir is not None

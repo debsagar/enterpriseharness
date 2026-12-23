@@ -395,6 +395,7 @@ def _task(task, wm, art, model, schemas, sb, key, run_dir, remaining, token, spe
         max_wall_s=900.0,
         transcript_path=run_dir / f"{tid}_transcript.jsonl",
         workspace_dir=sb,
+        require_workspace=True,
     )
     spend["executor"] += res["cost_usd"]
     res.pop("transcript", None)
