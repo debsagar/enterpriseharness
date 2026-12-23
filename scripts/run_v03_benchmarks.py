@@ -209,17 +209,30 @@ def _cycle(wm, previous, snaps, role, cutoff, model, spend):
     if not path.exists():
 
         def chat(messages):
+            from enterpriseharness.company_expert import parse_proposals
+            from enterpriseharness.runners.openrouter import prompt_cache_options
+
             response = _default_openrouter_call(
-                dict(model=model, messages=messages, response_format={"type": "json_object"}),
+                dict(
+                    model=model,
+                    messages=messages,
+                    response_format={"type": "json_object"},
+                    max_tokens=4096,
+                    **prompt_cache_options(model),
+                ),
                 resolve_openrouter_api_key(),
                 180,
             )
             spend["proposer"] += float((response.get("usage") or {}).get("cost") or 0)
             if response.get("error"):
                 raise RuntimeError(str(response["error"]))
-            raw = response["choices"][0]["message"]["content"]
-            if not isinstance(json.loads(raw).get("proposals"), list):
-                raise ValueError("Malformed proposer response")
+            raw = response["choices"][0]["message"]["content"] or ""
+            try:
+                _summary, parsed = parse_proposals(raw, proposer=f"company_expert:{model}")
+            except Exception as exc:
+                raise ValueError(f"Malformed proposer response ({exc}): {raw[:200]!r}") from exc
+            if not isinstance(parsed, list):
+                raise ValueError(f"Malformed proposer response: {raw[:200]!r}")
             return raw
 
         proposer = CompanyExpertProposer(mode="chat", model=model, chat_fn=chat)

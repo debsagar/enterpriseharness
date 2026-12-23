@@ -58,7 +58,9 @@ Rules:
      where predicate_kind is one of: field_equals, field_in, numeric_min, numeric_max,
      date_not_expired, requires_non_unknown.
    - kind="retire": payload MUST have {"rule_id"}.
-4. Return ONLY valid JSON matching the required schema. Do not invent facts or dates.
+4. Return ONLY valid JSON with this exact top-level structure:
+   {"company_summary": "short overview", "proposals": [{"proposal_id": "P01", "kind": "rule", "payload": {...}, "evidence_ids": ["exact_id"], "rationale": "..."}]}
+   Do not invent facts or dates.
 """
 
 
@@ -123,7 +125,23 @@ def parse_proposals(
     return summary, out
 
 
-def _compact_packet_for_chat(packet: dict[str, Any], max_records: int = 80) -> dict[str, Any]:
+def _trim_record(rec: dict[str, Any], max_str: int = 450) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for k, v in rec.items():
+        if isinstance(v, str):
+            out[k] = v[:max_str]
+        elif isinstance(v, dict):
+            out[k] = {
+                sk: (sv[:max_str] if isinstance(sv, str) else sv)
+                for sk, sv in v.items()
+                if not isinstance(sv, (list, dict)) or sk in ("recipients", "items")
+            }
+        else:
+            out[k] = v
+    return out
+
+
+def _compact_packet_for_chat(packet: dict[str, Any], max_records: int = 50) -> dict[str, Any]:
     """Create a token-bounded discovery digest spanning the full discovery window (recency-weighted)."""
     snaps = packet.get("snapshots_by_day") or {}
     days = sorted(snaps.keys())
@@ -143,7 +161,7 @@ def _compact_packet_for_chat(packet: dict[str, Any], max_records: int = 80) -> d
                     continue
                 rec = next(it, None)
                 if rec is not None:
-                    sampled.setdefault(d, []).append(rec)
+                    sampled.setdefault(d, []).append(_trim_record(rec) if isinstance(rec, dict) else rec)
                     count += 1
                     next_order.append(d)
             order = next_order
@@ -205,13 +223,19 @@ class CompanyExpertProposer:
         if self.chat_fn is not None:
             raw = self.chat_fn(messages)
         else:
-            from .runners.openrouter import _default_openrouter_call, resolve_openrouter_api_key
+            from .runners.openrouter import (
+                _default_openrouter_call,
+                prompt_cache_options,
+                resolve_openrouter_api_key,
+            )
 
             resp = _default_openrouter_call(
                 {
                     "model": self.model,
                     "messages": messages,
                     "response_format": {"type": "json_object"},
+                    "max_tokens": 4096,
+                    **prompt_cache_options(self.model),
                 },
                 resolve_openrouter_api_key(),
                 self.timeout_s,
